@@ -31,8 +31,8 @@ tests/core/     — suites Vitest (balance, transfers, migrations, service)
 
 ### Dashboard
 - Ajout de transactions (revenus / dépenses / virements) avec 50+ catégories
-- Recherche par libellé, catégorie ou montant
-- Dépenses récurrentes (import automatique en début de mois)
+- Recherche multi-critères (texte, date, catégorie, montant) avec onglet dédié
+- Dépenses récurrentes avec choix d'import **ce mois** ou **mois suivant**
 - Import relevé CIC (CSV)
 - Mode Réel / Prévisionnel
 
@@ -44,6 +44,13 @@ tests/core/     — suites Vitest (balance, transfers, migrations, service)
 - Graphique évolution du solde 3D
 - Export JSON / CSV
 - Import JSON (restauration)
+- Solde de référence (ancre) par compte — corrige le solde affiché sur le vrai solde bancaire
+
+### Comptes
+
+- **Compte courant** : solde calculé mois par mois depuis une ancre bancaire
+- **Livret** : solde avec ancre optionnelle
+- **Crédit** : solde "Restant à payer" calculé mois par mois (ancre inversée), transactions miroir confirmées automatiquement, affichage cohérent des remboursements (transfer_in = négatif)
 
 ### Sécurité
 - Code PIN 4 chiffres (PBKDF2 100k itérations)
@@ -107,5 +114,5 @@ npx vitest run
 | Branche | Rôle |
 |---------|------|
 | `main` | Production stable |
-| `v4` | Développement en cours |
-| `v3` | Version précédente archivée |
+| `v7` | Développement en cours |
+| `v4` | Version précédente archivée |
