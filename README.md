@@ -5,7 +5,7 @@ Application de suivi financier personnel — style bancaire CIC, installable sur
 ## Stack technique
 
 | Couche | Technos |
-|--------|---------|
+| --- | --- |
 | Frontend | TypeScript + Vite |
 | Mobile | Capacitor v8 (Android) |
 | Tests | Vitest |
@@ -30,6 +30,7 @@ tests/core/     — suites Vitest (balance, transfers, migrations, service)
 ## Fonctionnalités
 
 ### Dashboard
+
 - Ajout de transactions (revenus / dépenses / virements) avec 50+ catégories
 - Recherche multi-critères (texte, date, catégorie, montant) avec onglet dédié
 - Dépenses récurrentes avec choix d'import **ce mois** ou **mois suivant**
@@ -37,10 +38,12 @@ tests/core/     — suites Vitest (balance, transfers, migrations, service)
 - Mode Réel / Prévisionnel
 
 ### Statistiques
+
 - Graphique revenus / dépenses 3D — 3, 6 ou 12 mois
 - Donut 3D cliquable par catégorie
 
 ### Analyse
+
 - Graphique évolution du solde 3D
 - Export JSON / CSV
 - Import JSON (restauration)
@@ -53,17 +56,20 @@ tests/core/     — suites Vitest (balance, transfers, migrations, service)
 - **Crédit** : solde "Restant à payer" calculé mois par mois (ancre inversée), transactions miroir confirmées automatiquement, affichage cohérent des remboursements (transfer_in = négatif)
 
 ### Sécurité
+
 - Code PIN 4 chiffres (PBKDF2 100k itérations)
 - Chiffrement **AES-GCM 256 bits** (Web Crypto API natif)
 - Clé jamais persistée
 
 ### Android
+
 - APK natif signé via Capacitor v8
 - Widget écran d'accueil : solde (vert/rouge), prévision fin de mois, barre budget, revenus/dépenses
 - Sauvegarde auto Filesystem après chaque modification
 - Restauration automatique au démarrage
 
 ### Sync WiFi PC ↔ Téléphone
+
 - Authentification par token (affiché au démarrage du serveur)
 - Sync automatique à chaque modification (debounce 5s)
 - Boutons manuels Envoyer / Recevoir
@@ -112,7 +118,7 @@ npx vitest run
 ## Branches
 
 | Branche | Rôle |
-|---------|------|
+| --- | --- |
 | `main` | Production stable |
 | `v7` | Développement en cours |
 | `v4` | Version précédente archivée |
