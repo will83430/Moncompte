@@ -5,7 +5,7 @@ Application de suivi financier personnel — style bancaire CIC, installable sur
 ## Stack technique
 
 | Couche | Technos |
-|--------|---------|
+| --- | --- |
 | Frontend | TypeScript + Vite |
 | Mobile | Capacitor v8 (Android) |
 | Tests | Vitest |
@@ -30,33 +30,46 @@ tests/core/     — suites Vitest (balance, transfers, migrations, service)
 ## Fonctionnalités
 
 ### Dashboard
+
 - Ajout de transactions (revenus / dépenses / virements) avec 50+ catégories
-- Recherche par libellé, catégorie ou montant
-- Dépenses récurrentes (import automatique en début de mois)
+- Recherche multi-critères (texte, date, catégorie, montant) avec onglet dédié
+- Dépenses récurrentes avec choix d'import **ce mois** ou **mois suivant**
 - Import relevé CIC (CSV)
 - Mode Réel / Prévisionnel
 
 ### Statistiques
+
 - Graphique revenus / dépenses 3D — 3, 6 ou 12 mois
 - Donut 3D cliquable par catégorie
 
 ### Analyse
+
 - Graphique évolution du solde 3D
 - Export JSON / CSV
 - Import JSON (restauration)
+- Solde de référence (ancre) par compte — corrige le solde affiché sur le vrai solde bancaire
+
+### Comptes
+
+- **Compte courant** : solde calculé mois par mois depuis une ancre bancaire
+- **Livret** : solde avec ancre optionnelle
+- **Crédit** : solde "Restant à payer" calculé mois par mois (ancre inversée), transactions miroir confirmées automatiquement, affichage cohérent des remboursements (transfer_in = négatif)
 
 ### Sécurité
+
 - Code PIN 4 chiffres (PBKDF2 100k itérations)
 - Chiffrement **AES-GCM 256 bits** (Web Crypto API natif)
 - Clé jamais persistée
 
 ### Android
+
 - APK natif signé via Capacitor v8
 - Widget écran d'accueil : solde (vert/rouge), prévision fin de mois, barre budget, revenus/dépenses
 - Sauvegarde auto Filesystem après chaque modification
 - Restauration automatique au démarrage
 
 ### Sync WiFi PC ↔ Téléphone
+
 - Authentification par token (affiché au démarrage du serveur)
 - Sync automatique à chaque modification (debounce 5s)
 - Boutons manuels Envoyer / Recevoir
@@ -87,7 +100,7 @@ cd android && ./gradlew assembleRelease
 adb install -r android/app/build/outputs/apk/release/app-release.apk
 ```
 
-Keystore de signature : `/home/will/moncompte.keystore` (hors git — ne pas perdre).
+Keystore de signature : fichier `.keystore` local (hors git — ne pas perdre).
 
 ## Tests
 
@@ -105,7 +118,7 @@ npx vitest run
 ## Branches
 
 | Branche | Rôle |
-|---------|------|
+| --- | --- |
 | `main` | Production stable |
-| `v4` | Développement en cours |
-| `v3` | Version précédente archivée |
+| `v7` | Développement en cours |
+| `v4` | Version précédente archivée |
