@@ -100,7 +100,7 @@ cd android && ./gradlew assembleRelease
 adb install -r android/app/build/outputs/apk/release/app-release.apk
 ```
 
-Keystore de signature : `/home/will/moncompte.keystore` (hors git — ne pas perdre).
+Keystore de signature : fichier `.keystore` local (hors git — ne pas perdre).
 
 ## Tests
 
