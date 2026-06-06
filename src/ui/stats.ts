@@ -6,11 +6,17 @@
 import { AppData, AccountId, MonthKey } from '../core/types';
 import { getCatDef } from '../core/categories';
 import { getBankBalance } from '../core/service';
-import { computeBalance, prevMonth } from '../core/balance';
+import { computeBalance, computeCreditBalance, prevMonth } from '../core/balance';
 import { fmt } from './format';
 
 let _barPeriod = 12;
 let _balPeriod = 12;
+
+let _ctxData: AppData | null = null;
+let _ctxMonth: MonthKey = '' as MonthKey;
+let _ctxAccountId: AccountId = '' as AccountId;
+let _ctxMode: 'reel' | 'previsionnel' = 'reel';
+let _selectedDonutCat: string | null = null;
 
 // ── Rendu principal ───────────────────────────────────────────
 
@@ -20,6 +26,12 @@ export function renderStats(
   accountId: AccountId,
   mode:      'reel' | 'previsionnel'
 ) {
+  _ctxData = data;
+  _ctxMonth = month;
+  _ctxAccountId = accountId;
+  _ctxMode = mode;
+  _selectedDonutCat = null;
+
   const txs = data.txs.filter(t =>
     t.accountId === accountId &&
     t.date.startsWith(month) &&
@@ -52,24 +64,43 @@ export function renderStats(
     const key = t.kind === 'transfer_out' ? '__virement__' : t.cat;
     byCat[key] = (byCat[key] ?? 0) + t.amountCents;
   });
-  const sorted  = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const sorted  = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
   const totalExp = sorted.reduce((s, [, v]) => s + v, 0);
 
-  // Bloc spécial crédit
+  // Bloc spécial crédit — calcul identique à AppHeader
+  const _creditAnchor  = data.anchors?.find(a => a.accountId === accountId);
+  const _creditBalReel = computeCreditBalance(month, _creditAnchor, data.txs.filter(t => t.accountId === accountId && !t.planned));
+  const _creditPlanned = mode === 'previsionnel'
+    ? data.txs.filter(t => t.accountId === accountId && t.planned && t.date.startsWith(month))
+    : [];
+  const _creditPRem = _creditPlanned.filter(t => t.kind === 'expense' || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
+  const _creditPEmp = _creditPlanned.filter(t => t.kind === 'income'  || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
+
   const creditBlock = account?.type === 'credit' ? (() => {
-    const allTxs         = data.txs.filter(t => t.accountId === accountId && !t.planned);
-    const totalEmprunte  = allTxs.filter(t => t.kind === 'income'  || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
-    const totalRembourse = allTxs.filter(t => t.kind === 'expense' || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
-    const restant        = Math.max(0, totalEmprunte - totalRembourse);
-    const pct            = totalEmprunte > 0 ? Math.round(totalRembourse / totalEmprunte * 100) : 0;
-    const mensualite     = account.mensualite ?? 0;
-    const moisRestants   = mensualite > 0 && restant > 0 ? Math.ceil(restant / mensualite) : null;
+    const realTxs        = data.txs.filter(t => t.accountId === accountId && !t.planned);
+    const totalEmprunte  = realTxs.filter(t => t.kind === 'income'  || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
+    const totalRembourse = realTxs.filter(t => t.kind === 'expense' || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
+
+    const restantReel = _creditBalReel !== null
+      ? _creditBalReel
+      : Math.max(0, totalEmprunte - totalRembourse);
+
+    let restant = restantReel;
+    if (mode === 'previsionnel') {
+      restant = Math.max(0, restantReel - _creditPRem + _creditPEmp);
+    }
+
+    const pct          = totalEmprunte > 0 ? Math.round(totalRembourse / totalEmprunte * 100) : 0;
+    const mensualite   = account.mensualite ?? 0;
+    const moisRestants = mensualite > 0 && restant > 0 ? Math.ceil(restant / mensualite) : null;
+    const restantLabel = mode === 'previsionnel' ? 'Restant prévu' : 'Restant à payer';
+
     return `
       <div class="card">
-        <div class="card-title">Suivi crédit</div>
+        <div class="card-title">Suivi crédit${mode === 'previsionnel' ? ' — Prévisionnel' : ''}</div>
         <div class="kpi-grid">
           <div class="kpi"><div class="kpi-val" style="color:var(--green)">${fmt(totalRembourse)}</div><div class="kpi-lbl">Remboursé</div></div>
-          <div class="kpi"><div class="kpi-val" style="color:#ef4444">${fmt(restant)}</div><div class="kpi-lbl">Restant à payer</div></div>
+          <div class="kpi"><div class="kpi-val" style="color:#ef4444">${fmt(restant)}</div><div class="kpi-lbl">${restantLabel}</div></div>
         </div>
         <div class="kpi-grid" style="margin-top:0">
           <div class="kpi"><div class="kpi-val" style="color:var(--blue)">${fmt(totalEmprunte)}</div><div class="kpi-lbl">Montant emprunté</div></div>
@@ -88,15 +119,22 @@ export function renderStats(
   el.innerHTML = `
     ${creditBlock}
 
+    ${account?.type === 'credit' ? '' : account?.type === 'savings' ? `
+    <div class="two-col">
+      <div class="mini-s"><div class="v" style="color:var(--green)">${fmtShort(inc)}</div><div class="l">Dépôts</div></div>
+      <div class="mini-s"><div class="v" style="color:#ef4444">${fmtShort(exp)}</div><div class="l">Retraits</div></div>
+      <div class="mini-s"><div class="v" style="color:${(inc-exp)>=0?'var(--green)':'#ef4444'}">${(inc-exp)>=0?'+':''}${fmtShort(inc-exp)}</div><div class="l">Variation</div></div>
+      <div class="mini-s"><div class="v" style="color:var(--blue)">${txs.length}</div><div class="l">Mouvements</div></div>
+    </div>` : `
     <div class="two-col">
       <div class="mini-s"><div class="v" style="color:var(--green)">${fmtShort(inc)}</div><div class="l">Revenus</div><div class="vs-lm" id="vs-inc">${vsDelta(inc, prevInc, false)}</div></div>
       <div class="mini-s"><div class="v" style="color:var(--teal)">${fmtShort(exp)}</div><div class="l">Dépenses</div><div class="vs-lm" id="vs-exp">${vsDelta(exp, prevExp, true)}</div></div>
       <div class="mini-s"><div class="v" style="color:var(--blue)">${txs.length}</div><div class="l">Opérations</div></div>
       <div class="mini-s"><div class="v" style="color:var(--orange)">${fmtShort(exp / days)}</div><div class="l">Moy/jour</div></div>
-    </div>
+    </div>`}
 
-    ${account?.type === 'savings' ? '' : `
-    <div class="card">
+    ${account?.type === 'savings' || account?.type === 'credit' ? '' : `
+    <div class="card" id="donut-cat-card">
       <div class="card-title">Répartition des dépenses</div>
       <div class="donut-wrap">
         <svg id="donut-svg" width="200" height="155" viewBox="0 0 200 155">
@@ -110,7 +148,7 @@ export function renderStats(
             ? { icon: '↔️', label: 'Virements', color: '#6366f1' }
             : getCatDef(catId, data.customCats);
           const pct = Math.round(amt / (totalExp || 1) * 100);
-          return `<div class="legend-item">
+          return `<div class="legend-item" id="donut-leg-${catId}" data-cat="${catId}" onclick="selectDonutCat('${catId}')" style="cursor:pointer;border-radius:8px;padding:3px 4px;transition:background 0.15s;">
             <div class="legend-dot" style="background:${cat.color}"></div>
             <div class="legend-name">${cat.icon} ${cat.label}</div>
             <div class="legend-pct">${pct}%</div>
@@ -118,8 +156,10 @@ export function renderStats(
           </div>`;
         }).join('')}
       </div>
+      <div id="donut-tx-panel" style="display:none;"></div>
     </div>`}
 
+    ${account?.type === 'credit' || account?.type === 'savings' ? '' : `
     <div class="card">
       <div class="chart-title-row">
         <div class="card-title" style="margin:0">Évolution revenus / dépenses</div>
@@ -135,23 +175,24 @@ export function renderStats(
         <div class="bl-item"><div class="bl-dot" style="background:#fca5a5"></div>Dépenses</div>
         <div class="bl-item"><div class="bl-dot" style="background:#1e293b;border-radius:50%"></div>Bilan</div>
       </div>
-    </div>
+    </div>`}
+
+    ${account?.type === 'credit' || account?.type === 'savings' ? '' : `
+    <div class="card">
+      <div class="card-title">Solde jour par jour — ${monthLabel(month)}</div>
+      <div id="daily-chart">${buildDailyBalanceChart(data, accountId, month, mode)}</div>
+    </div>`}
 
     <div class="card">
       <div class="chart-title-row">
-        <div class="card-title" style="margin:0">Évolution du solde</div>
+        <div class="card-title" style="margin:0">${account?.type === 'credit' ? 'Évolution du solde (restant à payer)' : account?.type === 'savings' ? 'Évolution du solde' : 'Solde bancaire fin de mois'}</div>
         <div class="prd-btns">
           <button class="prd-btn${_balPeriod===3?' prd-on':''}" onclick="setBalPeriod(3)">3M</button>
           <button class="prd-btn${_balPeriod===6?' prd-on':''}" onclick="setBalPeriod(6)">6M</button>
           <button class="prd-btn${_balPeriod===12?' prd-on':''}" onclick="setBalPeriod(12)">12M</button>
         </div>
       </div>
-      <div id="balance-chart">${buildBalanceChart(data, accountId, month, _balPeriod)}</div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">Solde jour par jour — ${monthLabel(month)}</div>
-      <div id="daily-chart">${buildDailyBalanceChart(data, accountId, month)}</div>
+      <div id="balance-chart">${buildBalanceChart(data, accountId, month, _balPeriod, mode)}</div>
     </div>
 
   `;
@@ -206,11 +247,11 @@ function buildDonut(
     out += `<path d="M${x0},${y0} A${ri},${riY} 0 ${lg},1 ${x1},${y1} L${x1b},${y1b} A${ri},${riY} 0 ${lg},0 ${x0b},${y0b} Z" fill="${hexDarken(cat.color,0.35)}"/>`;
   }
   // Faces supérieures
-  for (const { cat, a0, a1, span } of segs) {
+  for (const { cat, catId, a0, a1, span } of segs) {
     const [ox0,oy0]=P(a0,R), [ox1,oy1]=P(a1,R);
     const [ix0,iy0]=P(a0,ri), [ix1,iy1]=P(a1,ri);
     const rY=f2(R*RY), riY=f2(ri*RY), lg=span>Math.PI?1:0;
-    out += `<path d="M${ox0},${oy0} A${R},${rY} 0 ${lg},1 ${ox1},${oy1} L${ix1},${iy1} A${ri},${riY} 0 ${lg},0 ${ix0},${iy0} Z" fill="${cat.color}" stroke="rgba(255,255,255,0.22)" stroke-width="0.8"/>`;
+    out += `<path d="M${ox0},${oy0} A${R},${rY} 0 ${lg},1 ${ox1},${oy1} L${ix1},${iy1} A${ri},${riY} 0 ${lg},0 ${ix0},${iy0} Z" fill="${cat.color}" stroke="rgba(255,255,255,0.22)" stroke-width="0.8" onclick="selectDonutCat('${catId}')" style="cursor:pointer;"/>`;
   }
   // Reflet
   const hR=(R+ri)/2;
@@ -228,13 +269,20 @@ function buildBarChart(
   n:         number,
   mode:      'reel' | 'previsionnel'
 ): string {
+  const account  = data.accounts.find(a => a.id === accountId);
+  const isCredit = account?.type === 'credit';
   const months = pastMonths(month, n);
   const pts = months.map(mk => {
     const txs = data.txs.filter(t =>
       t.accountId === accountId && t.date.startsWith(mk) && (mode === 'reel' ? !t.planned : true)
     );
-    const inc = txs.filter(t => t.kind === 'income'  || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
-    const exp = txs.filter(t => t.kind === 'expense' || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
+    // Pour crédit : barres vertes = remboursé, barres rouges = emprunté
+    const inc = isCredit
+      ? txs.filter(t => t.kind === 'expense' || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0)
+      : txs.filter(t => t.kind === 'income'  || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
+    const exp = isCredit
+      ? txs.filter(t => t.kind === 'income'  || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0)
+      : txs.filter(t => t.kind === 'expense' || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
     return {
       label: mk.split('-')[1]!.replace(/^0/, '') + '/' + mk.split('-')[0]!.slice(2),
       inc, exp, bilan: inc - exp,
@@ -264,27 +312,44 @@ function buildBarChart(
     else s += `<text x="${ml - 4}" y="${f2(gy + 3.5)}" text-anchor="end" font-size="8" fill="#9ca3af">0</text>`;
   });
 
-  // Barres revenus (au-dessus) et dépenses (en-dessous)
+  const D = 6, DY = -4;
+  const pg = (...c: number[]) => c.map(f2).join(',');
+
+  // Barres revenus (au-dessus) et dépenses (en-dessous) — effet 3D
   pts.forEach((d, i) => {
     const x = f2(startX + i * (bw + gap));
     if (d.inc) {
       const yT = barTop(d.inc);
-      s += `<rect x="${x}" y="${yT}" width="${bw}" height="${f2(zy - yT)}" fill="#10b981" rx="2"/>`;
+      s += `<polygon points="${pg(x+bw,yT, x+bw+D,yT+DY, x+bw+D,zy+DY, x+bw,zy)}" fill="#059669"/>`;
+      s += `<rect x="${x}" y="${yT}" width="${bw}" height="${f2(zy - yT)}" fill="#10b981" rx="1"/>`;
+      s += `<polygon points="${pg(x,yT, x+bw,yT, x+bw+D,yT+DY, x+D,yT+DY)}" fill="#34d399"/>`;
     }
     if (d.exp) {
       const yB = barBot(d.exp);
-      s += `<rect x="${x}" y="${f2(zy)}" width="${bw}" height="${f2(yB - zy)}" fill="#fca5a5" rx="2"/>`;
+      s += `<polygon points="${pg(x+bw,zy, x+bw+D,zy+DY, x+bw+D,yB+DY, x+bw,yB)}" fill="#f87171"/>`;
+      s += `<rect x="${x}" y="${f2(zy)}" width="${bw}" height="${f2(yB - zy)}" fill="#fca5a5" rx="1"/>`;
+      s += `<polygon points="${pg(x,zy, x+bw,zy, x+bw+D,zy+DY, x+D,zy+DY)}" fill="#fecaca"/>`;
     }
   });
 
-  // Ligne bilan
-  const linePoints = pts.map((d, i) => `${f2(cx(i))},${f2(zy - d.bilan / maxV * ch)}`).join(' ');
-  s += `<polyline points="${linePoints}" fill="none" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
-  // Points sur la ligne
+  // Ligne bilan 3D
+  const linePts   = pts.map((d, i) => `${f2(cx(i))},${f2(zy - d.bilan / maxV * ch)}`).join(' ');
+  const shadowPts = pts.map((d, i) => `${f2(cx(i)+D/2)},${f2(zy - d.bilan / maxV * ch + DY/2)}`).join(' ');
+  s += `<polyline points="${shadowPts}" fill="none" stroke="rgba(0,0,0,0.18)" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  s += `<polyline points="${linePts}" fill="none" stroke="#1e293b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
   pts.forEach((d, i) => {
+    const cx2 = f2(cx(i));
     const cy2 = f2(zy - d.bilan / maxV * ch);
-    s += `<circle cx="${f2(cx(i))}" cy="${cy2}" r="3" fill="#1e293b"/>`;
+    const sign = d.bilan >= 0 ? '+' : '';
+    const tip  = sign + fmtShort(d.bilan);
+    s += `<circle cx="${f2(cx(i)+D/2)}" cy="${f2(zy - d.bilan / maxV * ch + DY/2)}" r="3.5" fill="rgba(0,0,0,0.18)"/>`;
+    s += `<circle cx="${cx2}" cy="${cy2}" r="7" fill="transparent" style="cursor:pointer;" onmouseenter="showBilTip(this,${cx2},${cy2},'${tip}')" onmouseleave="hideBilTip(this)"/>`;
+    s += `<circle cx="${cx2}" cy="${cy2}" r="3.5" fill="#1e293b" stroke="#fff" stroke-width="1.5" style="pointer-events:none;"/>`;
   });
+  s += `<g class="bil-tip" style="display:none;pointer-events:none;">
+  <rect class="bil-tip-bg" rx="5" fill="#1e293b"/>
+  <text class="bil-tip-txt" text-anchor="middle" font-size="10" font-weight="600" fill="#fff"/>
+</g>`;
 
   // Labels mois — 1 sur 2 en 6M, 1 sur 3 en 12M
   const step = n <= 3 ? 1 : n <= 6 ? 1 : n <= 9 ? 2 : 3;
@@ -303,7 +368,8 @@ function buildBalanceChart(
   data:      AppData,
   accountId: AccountId,
   month:     MonthKey,
-  n:         number
+  n:         number,
+  mode:      'reel' | 'previsionnel' = 'reel'
 ): string {
   const account = data.accounts.find(a => a.id === accountId);
   const isChecking = !account || account.type === 'checking';
@@ -314,20 +380,60 @@ function buildBalanceChart(
   const vals = months.map(mk => {
     const label = mk.split('-')[1]!.replace(/^0/, '') + '/' + mk.split('-')[0]!.slice(2);
 
-    if (!isChecking) {
-      // Savings/credit : cumulatif jusqu'au mois mk
+    if (account?.type === 'credit') {
+      const creditAnchor = data.anchors?.find(a => a.accountId === accountId);
+      const txsForCredit = mode === 'previsionnel' && mk === month
+        ? [...allNonPlanned, ...data.txs.filter(t => t.accountId === accountId && t.planned && t.date.startsWith(mk))]
+        : allNonPlanned;
+      const bal = computeCreditBalance(mk as MonthKey, creditAnchor, txsForCredit);
+      if (bal !== null) return { label, balance: bal, hasData: allNonPlanned.length > 0 };
       const upTo = allNonPlanned.filter(t => t.date.slice(0, 7) <= mk);
-      const uInc = upTo.filter(t => t.kind === 'income'  || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
-      const uExp = upTo.filter(t => t.kind === 'expense' || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
-      const balance = account?.type === 'credit' ? Math.max(0, uInc - uExp) : uInc - uExp;
-      return { label, balance, hasData: upTo.length > 0 };
+      const emprunte  = upTo.filter(t => t.kind === 'income'  || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
+      const rembourse = upTo.filter(t => t.kind === 'expense' || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
+      return { label, balance: Math.max(0, emprunte - rembourse), hasData: upTo.length > 0 };
     }
 
-    // Checking : bilan mensuel (revenus - dépenses du mois)
-    // Plus fiable que le solde cumulatif calculé depuis une seule ancre
+    if (!isChecking) {
+      // Livret avec ancre : même logique que compte courant
+      const svAnchor = data.anchors?.find(a => a.accountId === accountId);
+      const svBal = computeBalance(mk as MonthKey, svAnchor, allNonPlanned);
+      if (svBal !== null) {
+        let bal = svBal;
+        if (mode === 'previsionnel' && mk === month) {
+          const planned = data.txs.filter(t => t.accountId === accountId && t.planned && t.date.startsWith(mk));
+          const pInc = planned.filter(t => t.kind === 'income'  || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
+          const pExp = planned.filter(t => t.kind === 'expense' || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
+          bal += pInc - pExp;
+        }
+        return { label, balance: bal, hasData: true };
+      }
+      // Fallback sans ancre : cumul depuis la première transaction
+      const extra = (mode === 'previsionnel' && mk === month)
+        ? data.txs.filter(t => t.accountId === accountId && t.planned && t.date.startsWith(mk))
+        : [];
+      const upTo = [...allNonPlanned.filter(t => t.date.slice(0, 7) <= mk), ...extra];
+      const uInc = upTo.filter(t => t.kind === 'income'  || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
+      const uExp = upTo.filter(t => t.kind === 'expense' || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
+      return { label, balance: uInc - uExp, hasData: upTo.length > 0 };
+    }
+
+    // Checking : solde cumulatif réel via ancre
+    const ckAnchor = data.anchors?.find(a => a.accountId === accountId);
+    const ckBal = computeBalance(mk as MonthKey, ckAnchor, allNonPlanned);
+    if (ckBal !== null) {
+      let bal = ckBal;
+      if (mode === 'previsionnel' && mk === month) {
+        const planned = data.txs.filter(t => t.accountId === accountId && t.planned && t.date.startsWith(mk));
+        const pInc = planned.filter(t => t.kind === 'income'  || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
+        const pExp = planned.filter(t => t.kind === 'expense' || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
+        bal += pInc - pExp;
+      }
+      return { label, balance: bal, hasData: true };
+    }
+    // Fallback sans ancre : bilan mensuel
     const txs = allNonPlanned.filter(t => t.date.startsWith(mk));
-    const inc = txs.filter(t => t.kind === 'income'  || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
-    const exp = txs.filter(t => t.kind === 'expense' || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
+    const inc  = txs.filter(t => t.kind === 'income'  || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
+    const exp  = txs.filter(t => t.kind === 'expense' || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
     return { label, balance: inc - exp, hasData: txs.length > 0 };
   });
 
@@ -383,11 +489,20 @@ function buildBalanceChart(
     const linePoints = validIdx.map(i => `${f2(cx(i))},${by(vals[i]!.balance)}`).join(' ');
     s += `<polyline points="${linePoints}" fill="none" stroke="#00857a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
 
-    // Points
+    // Points avec tooltips
     validIdx.forEach(i => {
-      const pos = vals[i]!.balance >= 0;
-      s += `<circle cx="${f2(cx(i))}" cy="${by(vals[i]!.balance)}" r="3.5" fill="${pos ? '#10b981' : '#ef4444'}" stroke="#fff" stroke-width="1.5"/>`;
+      const pos  = vals[i]!.balance >= 0;
+      const cx_  = f2(cx(i));
+      const cy_  = by(vals[i]!.balance);
+      const sign = pos ? '+' : '';
+      const tip  = sign + fmtShort(vals[i]!.balance);
+      s += `<circle cx="${cx_}" cy="${cy_}" r="8" fill="transparent" style="cursor:pointer;" onmouseenter="showBilTip(this,${cx_},${cy_},'${tip}')" onmouseleave="hideBilTip(this)"/>`;
+      s += `<circle cx="${cx_}" cy="${cy_}" r="3.5" fill="${pos ? '#10b981' : '#ef4444'}" stroke="#fff" stroke-width="1.5" style="pointer-events:none;"/>`;
     });
+    s += `<g class="bil-tip" style="display:none;pointer-events:none;">
+  <rect class="bil-tip-bg" rx="5" fill="#1e293b"/>
+  <text class="bil-tip-txt" text-anchor="middle" font-size="10" font-weight="600" fill="#fff"/>
+</g>`;
   }
 
   // Labels mois — 1 sur 2 en 6M, 1 sur 3 en 12M
@@ -440,12 +555,36 @@ export function setStatsRefreshCallback(cb: () => void) { _refreshCb = cb; }
 (window as any).setBarPeriod = setBarPeriod;
 (window as any).setBalPeriod = setBalPeriod;
 
+(window as any).showBilTip = function(el: SVGCircleElement, cx: number, cy: number, val: string) {
+  const svg = el.closest('svg')!;
+  const tip = svg.querySelector('.bil-tip') as SVGGElement | null;
+  const bg  = svg.querySelector('.bil-tip-bg') as SVGRectElement | null;
+  const txt = svg.querySelector('.bil-tip-txt') as SVGTextElement | null;
+  if (!tip || !bg || !txt) return;
+  txt.textContent = val;
+  const w = Math.max(46, val.length * 7 + 14), h = 18;
+  bg.setAttribute('x',      String(-w / 2));
+  bg.setAttribute('y',      String(-h - 8));
+  bg.setAttribute('width',  String(w));
+  bg.setAttribute('height', String(h));
+  txt.setAttribute('x', '0');
+  txt.setAttribute('y', String(-13));
+  tip.setAttribute('transform', `translate(${cx},${cy})`);
+  tip.style.display = '';
+};
+
+(window as any).hideBilTip = function(el: SVGCircleElement) {
+  const tip = el.closest('svg')?.querySelector('.bil-tip') as SVGGElement | null;
+  if (tip) tip.style.display = 'none';
+};
+
 // ── Graphique solde jour par jour ────────────────────────────
 
 function buildDailyBalanceChart(
   data:      AppData,
   accountId: AccountId,
   month:     MonthKey,
+  mode:      'reel' | 'previsionnel' = 'reel'
 ): string {
   const [y, m] = month.split('-').map(Number) as [number, number];
   const daysInMonth = new Date(y, m, 0).getDate();
@@ -462,11 +601,16 @@ function buildDailyBalanceChart(
     if (prev !== null) startBal = prev;
   }
 
-  const monthTxs = nonPlanned
-    .filter(t => t.date.startsWith(month))
+  const planned = mode === 'previsionnel'
+    ? data.txs.filter(t => t.accountId === accountId && t.planned && t.date.startsWith(month))
+    : [];
+
+  const monthTxs = [...nonPlanned.filter(t => t.date.startsWith(month)), ...planned]
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  const lastVisibleDay = isCurrentMonth ? parseInt(todayStr.split('-')[2]!) : daysInMonth;
+  const lastVisibleDay = (isCurrentMonth && mode === 'reel')
+    ? parseInt(todayStr.split('-')[2]!)
+    : daysInMonth;
 
   const days: { day: number; balance: number }[] = [];
   let running = startBal;
@@ -481,7 +625,7 @@ function buildDailyBalanceChart(
   if (!days.length) return '<div style="color:var(--text3);font-size:12px;text-align:center;padding:16px 0">Pas de données</div>';
 
   const balances = days.map(d => d.balance);
-  const minVal   = Math.min(...balances);
+  const minVal   = Math.min(0, ...balances);
   const maxVal   = Math.max(...balances);
   const range    = maxVal - minVal || 1;
 
@@ -518,10 +662,22 @@ function buildDailyBalanceChart(
     s += `<path d="${areaPath}" fill="${fillColor}" opacity="0.15" clip-path="url(#daily-clip)"/>`;
     s += `<polyline points="${pts.join(' ')}" fill="none" stroke="#00857a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" clip-path="url(#daily-clip)"/>`;
 
-    if (isCurrentMonth) {
+    if (isCurrentMonth || mode === 'previsionnel') {
       const last = days[days.length - 1]!;
       s += `<circle cx="${f2(xPos(last.day))}" cy="${yPos(last.balance)}" r="4" fill="#00857a" stroke="#fff" stroke-width="1.5"/>`;
     }
+
+    // Tooltips au survol
+    days.forEach(d => {
+      const x   = f2(xPos(d.day));
+      const y2  = yPos(d.balance);
+      const tip = (d.balance >= 0 ? '+' : '') + fmtShort(d.balance);
+      s += `<circle cx="${x}" cy="${y2}" r="8" fill="transparent" style="cursor:pointer;" onmouseenter="showBilTip(this,${x},${y2},'${tip}')" onmouseleave="hideBilTip(this)"/>`;
+    });
+    s += `<g class="bil-tip" style="display:none;pointer-events:none;">
+  <rect class="bil-tip-bg" rx="5" fill="#1e293b"/>
+  <text class="bil-tip-txt" text-anchor="middle" font-size="10" font-weight="600" fill="#fff"/>
+</g>`;
   }
 
   // Labels jours : 1, 5, 10, 15, 20, 25, dernier
@@ -588,3 +744,49 @@ function prevMK(mk: MonthKey): MonthKey {
   const d = new Date(y, m - 2, 1);
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}` as MonthKey;
 }
+
+function fmtDayMonth(iso: string): string {
+  const parts = iso.split('-');
+  return `${parts[2]}/${parts[1]}`;
+}
+
+// ── Donut interactif ──────────────────────────────────────────
+
+export function selectDonutCat(catId: string) {
+  const panel = document.getElementById('donut-tx-panel');
+  if (!panel || !_ctxData) return;
+  if (_selectedDonutCat === catId) {
+    _selectedDonutCat = null;
+    panel.style.display = 'none';
+    document.querySelectorAll<HTMLElement>('.legend-item[data-cat]').forEach(el => { el.style.background = ''; });
+    return;
+  }
+  _selectedDonutCat = catId;
+  document.querySelectorAll<HTMLElement>('.legend-item[data-cat]').forEach(el => { el.style.background = ''; });
+  const legEl = document.getElementById(`donut-leg-${catId}`);
+  if (legEl) {
+    const catDef = catId === '__virement__' ? { color: '#6366f1' } : getCatDef(catId, _ctxData.customCats);
+    legEl.style.background = catDef.color + '28';
+  }
+  const txs = _ctxData.txs.filter(t => {
+    if (t.accountId !== _ctxAccountId) return false;
+    if (!t.date.startsWith(_ctxMonth)) return false;
+    if (_ctxMode === 'reel' && t.planned) return false;
+    if (catId === '__virement__') return t.kind === 'transfer_out';
+    return t.kind === 'expense' && t.cat === catId;
+  }).sort((a, b) => b.date.localeCompare(a.date));
+  const catDef = catId === '__virement__' ? { icon: '↔️', label: 'Virements' } : getCatDef(catId, _ctxData.customCats);
+  panel.innerHTML = txs.length === 0
+    ? `<div style="border-top:1px solid var(--border);margin-top:10px;padding-top:10px;color:var(--text3);font-size:12px;text-align:center;">Aucune transaction</div>`
+    : `<div style="border-top:1px solid var(--border);margin-top:10px;padding-top:10px;">
+        <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:8px;">${catDef.icon} ${catDef.label} — ${txs.length} transaction${txs.length > 1 ? 's' : ''}</div>
+        ${txs.map(t => `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-top:1px solid var(--border);">
+          <div style="font-size:11px;color:var(--text3);white-space:nowrap;min-width:32px;">${fmtDayMonth(t.date)}</div>
+          <div style="flex:1;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.desc}</div>
+          <div style="font-size:13px;font-weight:700;color:#c8102e;white-space:nowrap;">-${fmtShort(t.amountCents)}</div>
+        </div>`).join('')}
+      </div>`;
+  panel.style.display = 'block';
+}
+
+(window as any).selectDonutCat = selectDonutCat;
