@@ -40,7 +40,10 @@ tests/core/     — suites Vitest (balance, transfers, migrations, service)
 ### Statistiques
 
 - Graphique revenus / dépenses 3D — 3, 6 ou 12 mois
-- Donut 3D cliquable par catégorie
+- Donut 3D cliquable par catégorie — panel transactions au clic
+- Tooltips interactifs sur tous les graphes (solde, bilan, jour par jour)
+- Stats adaptées par type de compte (courant / livret / crédit)
+- Graphe évolution du solde via ancre bancaire (livret + courant)
 
 ### Analyse
 
@@ -120,5 +123,13 @@ npx vitest run
 | Branche | Rôle |
 | --- | --- |
 | `main` | Production stable |
-| `v7` | Développement en cours |
-| `v4` | Version précédente archivée |
+| `v8` | Développement en cours |
+| `v7` | Version précédente archivée |
+| `v6-biometrie` | Biométrie (archivée) |
+| `v5` | Version archivée |
+| `v4` | Version archivée |
+| `v3` | Version archivée |
+| `v2` | Version archivée |
+| `dev-multicomptes` | Multi-comptes (archivée) |
+| `dev-previsionnel` | Mode prévisionnel (archivée) |
+| `dev-donut3D` | Donut 3D (archivée) |
