@@ -294,11 +294,10 @@ function buildBarChart(
   const ch = (H - mt - mb) / 2; // demi-hauteur pour chaque côté
   const zy = mt + ch;           // ligne zéro
   const f2 = (v: number) => +v.toFixed(2);
-  const bw = n <= 3 ? 36 : n <= 6 ? 22 : 13;
-  const gap = n <= 3 ? 20 : n <= 6 ? 10 : 5;
-  const totalW = n * bw + (n - 1) * gap;
-  const startX = ml + (W - ml - mr - totalW) / 2;
-  const cx = (i: number) => startX + i * (bw + gap) + bw / 2;
+  const step = f2((W - ml - mr) / n);
+  const bw   = f2(step * 0.65);
+  const startX = ml;
+  const cx = (i: number) => f2(startX + i * step + bw / 2);
   const barTop = (v: number) => f2(zy - v / maxV * ch);
   const barBot = (v: number) => f2(zy + v / maxV * ch);
 
@@ -317,7 +316,7 @@ function buildBarChart(
 
   // Barres revenus (au-dessus) et dépenses (en-dessous) — effet 3D
   pts.forEach((d, i) => {
-    const x = f2(startX + i * (bw + gap));
+    const x = f2(startX + i * step);
     if (d.inc) {
       const yT = barTop(d.inc);
       s += `<polygon points="${pg(x+bw,yT, x+bw+D,yT+DY, x+bw+D,zy+DY, x+bw,zy)}" fill="#059669"/>`;
@@ -352,9 +351,9 @@ function buildBarChart(
 </g>`;
 
   // Labels mois — 1 sur 2 en 6M, 1 sur 3 en 12M
-  const step = n <= 3 ? 1 : n <= 6 ? 1 : n <= 9 ? 2 : 3;
+  const lblStep = n <= 3 ? 1 : n <= 6 ? 1 : n <= 9 ? 2 : 3;
   pts.forEach((d, i) => {
-    if (i % step !== 0 && i !== n - 1) return;
+    if (i % lblStep !== 0 && i !== n - 1) return;
     s += `<text x="${f2(cx(i))}" y="${H - 4}" text-anchor="middle" font-size="9" fill="#9ca3af">${d.label}</text>`;
   });
 
@@ -448,11 +447,7 @@ function buildBalanceChart(
   const W=320, H=180, ml=44, mr=16, mt=16, mb=24;
   const ch = H - mt - mb;
   const f2 = (v: number) => +v.toFixed(2);
-  const bw = n <= 3 ? 36 : n <= 6 ? 22 : 13;
-  const gap = n <= 3 ? 20 : n <= 6 ? 10 : 5;
-  const totalW = n * bw + (n - 1) * gap;
-  const startX = ml + (W - ml - mr - totalW) / 2;
-  const cx = (i: number) => startX + i * (bw + gap) + bw / 2;
+  const cx = (i: number) => f2(ml + (n <= 1 ? (W - ml - mr) / 2 : i / (n - 1) * (W - ml - mr)));
   const by = (v: number) => f2(mt + ch - ((v - minVal) / range) * ch);
   const zy = by(0);
 
@@ -563,11 +558,16 @@ export function setStatsRefreshCallback(cb: () => void) { _refreshCb = cb; }
   if (!tip || !bg || !txt) return;
   txt.textContent = val;
   const w = Math.max(46, val.length * 7 + 14), h = 18;
-  bg.setAttribute('x',      String(-w / 2));
+  // Clamper le tooltip dans les bornes du viewBox pour éviter la coupure
+  const vbW = parseFloat(svg.getAttribute('viewBox')?.split(' ')[2] ?? '320');
+  const half = w / 2;
+  const tipX = Math.min(vbW - half - 4, Math.max(half + 4, cx));
+  const off = tipX - cx;
+  bg.setAttribute('x',      String(off - half));
   bg.setAttribute('y',      String(-h - 8));
   bg.setAttribute('width',  String(w));
   bg.setAttribute('height', String(h));
-  txt.setAttribute('x', '0');
+  txt.setAttribute('x', String(off));
   txt.setAttribute('y', String(-13));
   tip.setAttribute('transform', `translate(${cx},${cy})`);
   tip.style.display = '';
@@ -637,7 +637,7 @@ function buildDailyBalanceChart(
   // Brider zy dans les limites du chart (évite le débordement quand 0 < minVal)
   const zy = Math.min(mt + ch, Math.max(mt, f2(yPos(0))));
 
-  let s = `<svg width="100%" viewBox="0 0 ${W} ${H}" style="overflow:hidden;display:block;">`;
+  let s = `<svg width="100%" viewBox="0 0 ${W} ${H}" style="overflow:visible;display:block;">`;
 
   // clipPath pour aire et ligne
   s += `<defs><clipPath id="daily-clip"><rect x="${ml}" y="${mt}" width="${W-ml-mr}" height="${ch}"/></clipPath></defs>`;

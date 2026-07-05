@@ -51,13 +51,14 @@ export interface Transaction {
 export interface RecurringTemplate {
   id:               RecId;
   accountId:        AccountId;
-  kind:             'income' | 'expense';
+  kind:             'income' | 'expense' | 'transfer';
   amountCents:      number;
   desc:             string;
   cat:              string;
   dayOfMonth:       number; // 1–31
   active:           boolean;
   creditAccountId?: AccountId; // remboursement crédit automatique à la validation
+  toAccountId?:     AccountId; // virement : compte destination
 }
 
 // ── Référence de solde bancaire ───────────────────────────────
