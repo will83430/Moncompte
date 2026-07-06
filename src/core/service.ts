@@ -192,11 +192,14 @@ export function generatePlannedFromRecs(
   const newTxs: Transaction[] = [];
 
   for (const rec of recs) {
-    // Vérifie si une transaction liée à cette récurrente existe déjà ce mois
+    // Vérifie si une transaction liée à cette récurrente existe déjà ce mois (côté source)
     const alreadyExists = data.txs.some(t =>
-      t.recId === rec.id && t.date.startsWith(month)
+      t.recId === rec.id && t.date.startsWith(month) && t.accountId === accountId
     );
     if (alreadyExists) continue;
+
+    // Template transfer invalide (compte destination supprimé) : on saute silencieusement
+    if (rec.kind === 'transfer' && !rec.toAccountId) continue;
 
     const day = Math.min(rec.dayOfMonth, daysInMonth(year, monthNum));
     const date = `${month}-${String(day).padStart(2, '0')}` as IsoDate;

@@ -239,13 +239,14 @@ function renderKpis(incCents: number, expCents: number, month: MonthKey): void {
 
 // ── Conseils automatiques ─────────────────────────────────────
 
-function renderConseils(incCents: number, expCents: number, byCat: Map<string, number>): void {
+function renderConseils(incCents: number, expCents: number, byCat: Map<string, number>, savingsCents = 0): void {
   const card = document.getElementById('analyse-conseils-card');
   const el   = document.getElementById('conseils-list');
   if (!card || !el) return;
 
   const savings     = incCents - expCents;
-  const savingsRate = incCents > 0 ? Math.round(savings / incCents * 100) : 0;
+  // Utilise les virements réels vers épargne si disponibles, sinon le bilan résiduel
+  const savingsRate = incCents > 0 ? Math.round((savingsCents > 0 ? savingsCents : Math.max(0, savings)) / incCents * 100) : 0;
   const conseils: { ico: string; bg: string; title: string; text: string }[] = [];
 
   if (incCents === 0) {
@@ -466,7 +467,7 @@ export function renderAnalyse(
 
   if (isChecking) {
     renderKpis(incCents, expCents + savingsCents, month);
-    renderConseils(incCents, expCents + savingsCents, byCat);
+    renderConseils(incCents, expCents + savingsCents, byCat, savingsCents);
     renderBudget(data, month, accountId);
     renderRule(incCents, expCents, byCat, savingsCents);
   } else {

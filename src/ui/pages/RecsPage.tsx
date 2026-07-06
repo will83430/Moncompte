@@ -37,9 +37,11 @@ export function RecsPage() {
 
   const generateAll = useCallback(async () => {
     const next  = generatePlannedFromRecs(data, targetMonth, accountId);
-    const added = next.txs.length - data.txs.length;
+    const existingIds = new Set(data.txs.map(t => t.id));
+    const addedRecIds = new Set(next.txs.filter(t => !existingIds.has(t.id) && t.recId).map(t => t.recId!));
+    const added = addedRecIds.size;
     await setAppData(next);
-    toast(added > 0 ? `✓ ${added} transaction${added > 1 ? 's' : ''} planifiée${added > 1 ? 's' : ''}` : 'Déjà à jour');
+    toast(added > 0 ? `✓ ${added} récurrente${added > 1 ? 's' : ''} importée${added > 1 ? 's' : ''}` : 'Déjà à jour');
   }, [data, targetMonth, accountId]);
 
   const applyOne = useCallback(async (id: RecId) => {
@@ -50,6 +52,7 @@ export function RecsPage() {
     const day  = Math.min(rec.dayOfMonth, new Date(year, monthNum, 0).getDate());
     const date = `${targetMonth}-${String(day).padStart(2, '0')}` as IsoDate;
 
+    if (rec.kind === 'transfer' && !rec.toAccountId) { toast('⚠ Compte destination manquant, récurrente ignorée'); return; }
     if (rec.kind === 'transfer' && rec.toAccountId) {
       const transferId = mkTransferId();
       await setAppData({ ...data, txs: [...data.txs,

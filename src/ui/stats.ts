@@ -483,8 +483,10 @@ function buildBalanceChart(
     // Ligne principale
     const linePoints = validIdx.map(i => `${f2(cx(i))},${by(vals[i]!.balance)}`).join(' ');
     s += `<polyline points="${linePoints}" fill="none" stroke="#00857a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
 
-    // Points avec tooltips
+  // Points avec tooltips (rendus même avec 1 seul mois de données)
+  if (validIdx.length >= 1) {
     validIdx.forEach(i => {
       const pos  = vals[i]!.balance >= 0;
       const cx_  = f2(cx(i));
