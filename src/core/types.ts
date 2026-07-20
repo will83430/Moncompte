@@ -45,19 +45,21 @@ export interface Transaction {
   transferId?:      TransferId;  // lien entre les deux jambes d'un virement
   creditAccountId?: AccountId;   // si dépense remboursement crédit : injecter aussi dans ce compte
   creditTxId?:      TxId;        // ID de la tx remboursement injectée dans le compte crédit (pour annulation)
+  neutral?:         boolean;     // exclue des stats et du solde prévu (hors budget courant)
 }
 
 // ── Récurrentes ───────────────────────────────────────────────
 export interface RecurringTemplate {
   id:               RecId;
   accountId:        AccountId;
-  kind:             'income' | 'expense';
+  kind:             'income' | 'expense' | 'transfer';
   amountCents:      number;
   desc:             string;
   cat:              string;
   dayOfMonth:       number; // 1–31
   active:           boolean;
   creditAccountId?: AccountId; // remboursement crédit automatique à la validation
+  toAccountId?:     AccountId; // virement : compte destination
 }
 
 // ── Référence de solde bancaire ───────────────────────────────

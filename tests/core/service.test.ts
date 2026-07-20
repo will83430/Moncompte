@@ -144,6 +144,64 @@ describe('generatePlannedFromRecs', () => {
     data = generatePlannedFromRecs(data, '2025-03' as MonthKey, CC);
     expect(data.txs).toHaveLength(0);
   });
+
+  it('transfer : génère transfer_out + transfer_in avec même transferId', () => {
+    let data = addRecurring(emptyData(), {
+      accountId: CC, kind: 'transfer', amountCents: 100000,
+      desc: 'Virement livret', cat: 'virement', dayOfMonth: 5,
+      active: true, toAccountId: LIVRET,
+    });
+    data = generatePlannedFromRecs(data, '2025-03' as MonthKey, CC);
+    expect(data.txs).toHaveLength(2);
+    const out = data.txs.find(t => t.kind === 'transfer_out');
+    const inn = data.txs.find(t => t.kind === 'transfer_in');
+    expect(out).toBeDefined();
+    expect(inn).toBeDefined();
+    expect(out?.accountId).toBe(CC);
+    expect(inn?.accountId).toBe(LIVRET);
+    expect(out?.transferId).toBe(inn?.transferId);
+    expect(out?.amountCents).toBe(100000);
+    expect(out?.date).toBe('2025-03-05');
+    expect(out?.planned).toBe(true);
+    expect(out?.recId).toBe(inn?.recId);
+  });
+
+  it('transfer : ne génère pas en double si la jambe source existe déjà', () => {
+    let data = addRecurring(emptyData(), {
+      accountId: CC, kind: 'transfer', amountCents: 100000,
+      desc: 'Virement livret', cat: 'virement', dayOfMonth: 5,
+      active: true, toAccountId: LIVRET,
+    });
+    data = generatePlannedFromRecs(data, '2025-03' as MonthKey, CC);
+    data = generatePlannedFromRecs(data, '2025-03' as MonthKey, CC);
+    expect(data.txs).toHaveLength(2);
+  });
+
+  it('transfer : skip silencieux si toAccountId absent', () => {
+    let data = addRecurring(emptyData(), {
+      accountId: CC, kind: 'transfer', amountCents: 100000,
+      desc: 'Virement orphelin', cat: 'virement', dayOfMonth: 5,
+      active: true,
+      // toAccountId intentionnellement absent
+    });
+    data = generatePlannedFromRecs(data, '2025-03' as MonthKey, CC);
+    expect(data.txs).toHaveLength(0);
+  });
+
+  it('transfer : alreadyExists ne se base que sur la jambe source (accountId)', () => {
+    let data = addRecurring(emptyData(), {
+      accountId: CC, kind: 'transfer', amountCents: 50000,
+      desc: 'Test', cat: 'virement', dayOfMonth: 1,
+      active: true, toAccountId: LIVRET,
+    });
+    data = generatePlannedFromRecs(data, '2025-03' as MonthKey, CC);
+    // Simuler suppression de la jambe transfer_out (côté source)
+    const inn = data.txs.find(t => t.kind === 'transfer_in')!;
+    data = { ...data, txs: [inn] }; // ne garde que transfer_in
+    // La régénération doit recréer les deux jambes car la jambe source (CC) est absente
+    data = generatePlannedFromRecs(data, '2025-03' as MonthKey, CC);
+    expect(data.txs.filter(t => t.kind === 'transfer_out')).toHaveLength(1);
+  });
 });
 
 // ── setAnchor / getAnchor ────────────────────────────────────

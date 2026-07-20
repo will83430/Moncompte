@@ -62,6 +62,7 @@ export const currentAccountId = signal<string>('cc');
 export const isLocked         = signal<boolean>(true);
 export const currentViewMonth = signal<string>(new Date().toISOString().slice(0, 7));
 export const currentViewMode  = signal<'reel' | 'previsionnel'>('reel');
+export const showNeutrals     = signal<boolean>(false);
 
 // ── Actions ───────────────────────────────────────────────────
 

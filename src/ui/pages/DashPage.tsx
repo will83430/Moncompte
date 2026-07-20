@@ -173,6 +173,7 @@ function TxItem({ tx, customCats, accountType, onConfirm, onDelete }: {
         <div class="tx-desc">
           {tx.desc || cat.label}
           {tx.planned && <span class="badge-planned">Prévu</span>}
+          {tx.neutral && <span class="badge-neutral">Neutre</span>}
         </div>
         <div class="tx-meta">
           {cat.label}

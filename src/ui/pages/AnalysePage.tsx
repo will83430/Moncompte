@@ -1,7 +1,7 @@
 import { h } from 'preact';
 import { useEffect, useRef, useState, useMemo } from 'preact/hooks';
 import { useSignal } from '../hooks/useSignal';
-import { appData, currentAccountId } from '../../store';
+import { appData, currentAccountId, currentViewMode, showNeutrals } from '../../store';
 import { renderAnalyse } from '../analyse';
 import { currentMonthKey } from '../../core/balance';
 import { detectSubscriptions } from '../../services/subscriptions';
@@ -309,7 +309,8 @@ export function AnalysePage() {
   const bodyRef   = useRef<HTMLDivElement>(null);
 
   const [month, setMonth] = useState<MonthKey>(currentMonthKey);
-  const [mode,  setMode]  = useState<'reel'|'previsionnel'>('reel');
+  const mode  = useSignal(currentViewMode) as 'reel' | 'previsionnel';
+  const showN = useSignal(showNeutrals);
 
   useEffect(() => {
     if (bodyRef.current) bodyRef.current.innerHTML = ANALYSE_TEMPLATE;
@@ -318,7 +319,7 @@ export function AnalysePage() {
   useEffect(() => {
     if (!data) return;
     renderAnalyse(data, month, accountId, mode);
-  }, [data, month, accountId, mode]);
+  }, [data, month, accountId, mode, showN]);
 
   return (
     <div class="section active" id="sec-analyse">
@@ -326,10 +327,6 @@ export function AnalysePage() {
         <button class="mn-arrow" onClick={() => setMonth(m => changeMonth(m, -1))}>‹</button>
         <span class="mn-lbl-analyse">{monthLabel(month)}</span>
         <button class="mn-arrow" onClick={() => setMonth(m => changeMonth(m, 1))}>›</button>
-      </div>
-      <div class="mode-toggle">
-        <button class={`mode-btn${mode === 'reel' ? ' mode-on' : ''}`} onClick={() => setMode('reel')}>Réel</button>
-        <button class={`mode-btn${mode === 'previsionnel' ? ' mode-on' : ''}`} onClick={() => setMode('previsionnel')}>Prévisionnel</button>
       </div>
 
       {/* Sections existantes (impératives) */}

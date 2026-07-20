@@ -6,7 +6,7 @@ import { AppData, AccountId, MonthKey } from '../core/types';
 import { setAnchor, getAnchor, getMonthSummary, addGoal, deleteGoal } from '../core/service';
 import { getState, setState } from './app';
 import { Nav } from './router';
-import { currentAccountId, currentViewMonth } from '../store';
+import { currentAccountId, currentViewMonth, showNeutrals } from '../store';
 import { toast } from './toast';
 import { fmt, fmtAbs, inputToCents } from './format';
 import { getCatDef } from '../core/categories';
@@ -239,13 +239,14 @@ function renderKpis(incCents: number, expCents: number, month: MonthKey): void {
 
 // ── Conseils automatiques ─────────────────────────────────────
 
-function renderConseils(incCents: number, expCents: number, byCat: Map<string, number>): void {
+function renderConseils(incCents: number, expCents: number, byCat: Map<string, number>, savingsCents = 0): void {
   const card = document.getElementById('analyse-conseils-card');
   const el   = document.getElementById('conseils-list');
   if (!card || !el) return;
 
   const savings     = incCents - expCents;
-  const savingsRate = incCents > 0 ? Math.round(savings / incCents * 100) : 0;
+  // Utilise les virements réels vers épargne si disponibles, sinon le bilan résiduel
+  const savingsRate = incCents > 0 ? Math.round((savingsCents > 0 ? savingsCents : Math.max(0, savings)) / incCents * 100) : 0;
   const conseils: { ico: string; bg: string; title: string; text: string }[] = [];
 
   if (incCents === 0) {
@@ -427,11 +428,12 @@ export function renderAnalyse(
   const inp = document.getElementById('inp-bgt') as HTMLInputElement | null;
   if (inp && data.budget && !inp.value) inp.value = String(data.budget / 100);
 
-  // Transactions réelles du mois
+  // Transactions réelles du mois (neutrales exclues sauf si showNeutrals coché)
   const txs = data.txs.filter(t =>
     t.accountId === accountId &&
     t.date.startsWith(month) &&
-    (mode === 'previsionnel' ? true : !t.planned)
+    (mode === 'previsionnel' ? true : !t.planned) &&
+    (!t.neutral || showNeutrals.value)
   );
 
   const TRANSFER_CATS = ['epargne_dep', 'livret', 'epargne'];
@@ -466,7 +468,7 @@ export function renderAnalyse(
 
   if (isChecking) {
     renderKpis(incCents, expCents + savingsCents, month);
-    renderConseils(incCents, expCents + savingsCents, byCat);
+    renderConseils(incCents, expCents + savingsCents, byCat, savingsCents);
     renderBudget(data, month, accountId);
     renderRule(incCents, expCents, byCat, savingsCents);
   } else {

@@ -6,8 +6,8 @@
 
 import {
   AppData, Transaction, RecurringTemplate, Account, BalanceAnchor, Goal,
-  TxId, AccountId, RecId, MonthKey, IsoDate,
-  mkTxId, mkRecId,
+  TxId, AccountId, RecId, TransferId, MonthKey, IsoDate,
+  mkTxId, mkRecId, mkTransferId,
 } from './types';
 import { computeBalance, computeProjectedBalance } from './balance';
 import { createTransfer, deleteTransfer, TransferParams } from './transfers';
@@ -192,14 +192,28 @@ export function generatePlannedFromRecs(
   const newTxs: Transaction[] = [];
 
   for (const rec of recs) {
-    // Vérifie si une transaction liée à cette récurrente existe déjà ce mois
+    // Vérifie si une transaction liée à cette récurrente existe déjà ce mois (côté source)
     const alreadyExists = data.txs.some(t =>
-      t.recId === rec.id && t.date.startsWith(month)
+      t.recId === rec.id && t.date.startsWith(month) && t.accountId === accountId
     );
     if (alreadyExists) continue;
 
+    // Template transfer invalide (compte destination supprimé) : on saute silencieusement
+    if (rec.kind === 'transfer' && !rec.toAccountId) continue;
+
     const day = Math.min(rec.dayOfMonth, daysInMonth(year, monthNum));
     const date = `${month}-${String(day).padStart(2, '0')}` as IsoDate;
+
+    if (rec.kind === 'transfer' && rec.toAccountId) {
+      const transferId = mkTransferId();
+      const outId = mkTxId();
+      const inId  = mkTxId();
+      newTxs.push(
+        { id: outId, accountId, date, amountCents: rec.amountCents, kind: 'transfer_out', cat: 'virement', desc: rec.desc, planned: true, recurring: true, recId: rec.id, transferId },
+        { id: inId,  accountId: rec.toAccountId, date, amountCents: rec.amountCents, kind: 'transfer_in',  cat: 'virement', desc: rec.desc, planned: true, recurring: true, recId: rec.id, transferId },
+      );
+      continue;
+    }
 
     const sourceTxId = mkTxId();
     const sourceTx: Transaction = {
@@ -207,7 +221,7 @@ export function generatePlannedFromRecs(
       accountId,
       date,
       amountCents: rec.amountCents,
-      kind:        rec.kind,
+      kind:        rec.kind as 'income' | 'expense',
       cat:         rec.cat,
       desc:        rec.desc,
       planned:     true,
