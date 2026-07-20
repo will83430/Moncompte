@@ -14,6 +14,7 @@ export interface TransferParams {
   date:          IsoDate;
   desc:          string;
   planned?:      boolean;
+  neutral?:      boolean;
 }
 
 /**
@@ -34,6 +35,7 @@ export function createTransfer(params: TransferParams): [Transaction, Transactio
     planned:     params.planned ?? false,
     recurring:   false,
     transferId,
+    ...(params.neutral ? { neutral: true } : {}),
   };
 
   const inn: Transaction = {
@@ -47,6 +49,7 @@ export function createTransfer(params: TransferParams): [Transaction, Transactio
     planned:     params.planned ?? false,
     recurring:   false,
     transferId,
+    ...(params.neutral ? { neutral: true } : {}),
   };
 
   return [out, inn];

@@ -1,6 +1,6 @@
 import { h } from 'preact';
 import { useSignal } from '../hooks/useSignal';
-import { appData, currentAccountId, currentViewMonth, currentViewMode, navigate } from '../../store';
+import { appData, currentAccountId, currentViewMonth, currentViewMode, showNeutrals, navigate } from '../../store';
 import { getBankBalance, getProjectedBalance, getAnchor } from '../../core/service';
 import { computeCreditBalance } from '../../core/balance';
 import { fmt, fmtAbs, fmtCompact } from '../format';
@@ -23,6 +23,7 @@ export function AppHeader() {
   const accountId = useSignal(currentAccountId) as AccountId;
   const month     = useSignal(currentViewMonth) as MonthKey;
   const mode      = useSignal(currentViewMode);
+  const showN     = useSignal(showNeutrals);
 
   if (!data) return null;
 
@@ -32,8 +33,9 @@ export function AppHeader() {
   const txs = data.txs.filter(t =>
     t.accountId === accountId && t.date.startsWith(month) && (mode === 'reel' ? !t.planned : true)
   );
-  const inc = txs.filter(t => t.kind === 'income'  || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
-  const exp = txs.filter(t => t.kind === 'expense' || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
+  const dispTxs = txs.filter(t => !t.neutral || showN);
+  const inc = dispTxs.filter(t => t.kind === 'income'  || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
+  const exp = dispTxs.filter(t => t.kind === 'expense' || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
   // Pour le crédit : remboursé − emprunté (logique inversée : rembourser = positif)
   const bilan = account?.type === 'credit' ? (exp - inc) : (inc - exp);
 
@@ -80,6 +82,19 @@ export function AppHeader() {
     }
   }
 
+  // Correction solde prévu : annuler l'impact des neutres planifiées quand elles sont masquées
+  const neutralTxs = (mode === 'previsionnel' && account?.type === 'checking')
+    ? data.txs.filter(t => t.accountId === accountId && t.date.startsWith(month) && t.planned && t.neutral)
+    : [];
+  const neutralImpact = !showN
+    ? neutralTxs.reduce((s, t) => {
+        if (t.kind === 'expense' || t.kind === 'transfer_out') return s + t.amountCents;
+        if (t.kind === 'income'  || t.kind === 'transfer_in')  return s - t.amountCents;
+        return s;
+      }, 0)
+    : 0;
+  const displayBal = mainBal + neutralImpact;
+
   const balLabel = account?.type === 'savings' ? (mode === 'reel' ? 'Solde livret'       : 'Solde prévu livret')
                  : account?.type === 'credit'  ? (mode === 'reel' ? 'Restant à payer'    : 'Restant prévu')
                  : mode === 'reel'              ? 'Solde banque'
@@ -113,14 +128,21 @@ export function AppHeader() {
       <div class="balance-wrap">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:2px;">
           <div class="bal-label">{balLabel}</div>
-          {true && (
-            <div class="mode-toggle">
-              <button class={`mode-btn${mode === 'reel' ? ' mode-on' : ''}`} onClick={() => { currentViewMode.value = 'reel'; }}>Réel</button>
-              <button class={`mode-btn${mode === 'previsionnel' ? ' mode-on' : ''}`} onClick={() => { currentViewMode.value = 'previsionnel'; }}>Prévision</button>
-            </div>
-          )}
+          <div class="mode-toggle">
+            <button class={`mode-btn${mode === 'reel' ? ' mode-on' : ''}`} onClick={() => { currentViewMode.value = 'reel'; showNeutrals.value = false; }}>Réel</button>
+            <button class={`mode-btn${mode === 'previsionnel' ? ' mode-on' : ''}`} onClick={() => { currentViewMode.value = 'previsionnel'; showNeutrals.value = false; }}>Prévision</button>
+            {neutralTxs.length > 0 && (
+              <button
+                class={`mode-btn neutral-toggle${showN ? ' neutral-on' : ''}`}
+                onClick={() => { showNeutrals.value = !showNeutrals.value; }}
+              >
+                <span class="neutral-toggle-dot" />
+                Neutres
+              </button>
+            )}
+          </div>
         </div>
-        <div class={`bal-amount${mainBal < 0 ? ' neg' : ''}`}>{fmt(mainBal)}</div>
+        <div class="bal-amount" style={displayBal < 0 ? 'color:#fecaca' : ''}>{fmt(displayBal)}</div>
         <div class="bal-cards">
           <div class="bal-mini"><div class="bal-mini-lbl">Revenus</div><div class="bal-mini-val pos">{fmtAbs(inc)}</div></div>
           <div class="bal-mini"><div class="bal-mini-lbl">Dépenses</div><div class="bal-mini-val neg">{fmtAbs(exp)}</div></div>

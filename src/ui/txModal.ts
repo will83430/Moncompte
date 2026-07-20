@@ -2,8 +2,8 @@
    txModal.ts — Modal édition transaction (style V1)
    ═══════════════════════════════════════════════════════════════ */
 
-import { AppData, Transaction, TxId, IsoDate } from '../core/types';
-import { updateTransactionWithMirror, confirmTransaction, revertToPlanned, deleteTransaction, removeTransfer } from '../core/service';
+import { AppData, Transaction, TxId, IsoDate, AccountId, RecurringTemplate, mkRecId } from '../core/types';
+import { updateTransactionWithMirror, confirmTransaction, revertToPlanned, deleteTransaction, removeTransfer, deleteRecurring } from '../core/service';
 import { SYSTEM_CATS } from '../core/categories';
 import { getState, setState } from './app';
 import { toast } from './toast';
@@ -81,6 +81,13 @@ function renderTransferModal(tx: Transaction) {
       </label>
     </div>
 
+    <div class="modal-field">
+      <label class="field-check" for="tx-edit-neutral">
+        <input type="checkbox" id="tx-edit-neutral" ${tx.neutral ? 'checked' : ''}>
+        <div><div>Virement neutre</div><small>Exclu des stats et du solde prévu</small></div>
+      </label>
+    </div>
+
     <div class="modal-btns" style="margin-top:8px;">
       <button class="modal-btn-cancel" onclick="closeTxModal()">Annuler</button>
       ${tx.planned
@@ -145,8 +152,8 @@ function renderEditModal(tx: Transaction, data: AppData) {
 
     <div class="modal-field">
       <label class="field-check" for="tx-edit-neutral">
-        <input type="checkbox" id="tx-edit-neutral" ${tx.kind === 'transfer_out' || (tx as any)._neutral ? 'checked' : ''}>
-        <div><div>Virement neutre</div><small>Exclu des stats et du bilan</small></div>
+        <input type="checkbox" id="tx-edit-neutral" ${tx.neutral ? 'checked' : ''}>
+        <div><div>Transaction neutre</div><small>Exclue des stats et du solde prévu</small></div>
       </label>
     </div>
 
@@ -271,16 +278,42 @@ export async function txModalSave() {
 
   if (amount < 0 || !date) { toast('⚠ Montant ou date invalide'); return; }
 
-  // Virement neutre → kind devient transfer_out (exclu des stats)
-  const neutral = (document.getElementById('tx-edit-neutral') as HTMLInputElement).checked;
-  const kind = neutral ? 'transfer_out' as const : _editKind;
+  const neutralEl = document.getElementById('tx-edit-neutral') as HTMLInputElement | null;
+  const neutral = neutralEl?.checked ?? false;
 
   const creditSel = document.getElementById('tx-edit-credit') as HTMLSelectElement | null;
   const creditAccountId = creditSel?.value || undefined;
 
-  await setState(updateTransactionWithMirror(getState(), _txId, {
-    desc, amountCents: amount, date, cat, planned, recurring, kind,
-    ...(creditAccountId ? { creditAccountId: creditAccountId as import('../core/types').AccountId } : {}),
+  let state = getState();
+  const tx = state.txs.find(t => t.id === _txId)!;
+
+  // Synchroniser le RecurringTemplate avec la checkbox "Récurrente"
+  if (recurring && !tx.recId) {
+    const recId = mkRecId();
+    const newRec: RecurringTemplate = {
+      id:          recId,
+      accountId:   tx.accountId,
+      kind:        _editKind,
+      amountCents: amount,
+      desc,
+      cat,
+      dayOfMonth:  parseInt(date.split('-')[2], 10),
+      active:      true,
+      ...(creditAccountId ? { creditAccountId: creditAccountId as AccountId } : {}),
+    };
+    state = { ...state, recs: [...state.recs, newRec] };
+    // Lier la transaction au nouveau template
+    state = { ...state, txs: state.txs.map(t => t.id === _txId ? { ...t, recId } : t) };
+  } else if (!recurring && tx.recId) {
+    state = deleteRecurring(state, tx.recId);
+    state = { ...state, txs: state.txs.map(t => t.id === _txId ? { ...t, recId: undefined } : t) };
+  }
+
+  await setState(updateTransactionWithMirror(state, _txId, {
+    desc, amountCents: amount, date, cat, planned, recurring,
+    kind: _editKind,
+    neutral: neutral || undefined,
+    ...(creditAccountId ? { creditAccountId: creditAccountId as AccountId } : {}),
   }));
   closeTxModal();
   toast('✓ Transaction modifiée');
@@ -302,7 +335,9 @@ export async function txModalSaveTransfer() {
   const tx = state.txs.find(t => t.id === _txId);
   if (!tx) return;
 
-  const patch = { desc, amountCents: amount, date, planned, cat: icon };
+  const neutralEl = document.getElementById('tx-edit-neutral') as HTMLInputElement | null;
+  const neutral = neutralEl?.checked ?? false;
+  const patch = { desc, amountCents: amount, date, planned, cat: icon, neutral: neutral || undefined };
   let updated = updateTransactionWithMirror(state, _txId, patch);
 
   // Mettre à jour aussi l'autre jambe du virement

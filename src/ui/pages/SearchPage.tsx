@@ -167,18 +167,18 @@ export function SearchPage() {
 
   return (
     <div class="section active" id="sec-search">
-      <div style="padding:12px 14px 0;">
+      <div style="padding:12px 0 0;">
 
         {/* ── Multi-recherches ── */}
         <div style="margin-bottom:12px;">
-          <div class="srch-label" style="margin-bottom:8px;">Recherches — les résultats s'additionnent</div>
+          <div class="srch-label" style="margin-bottom:8px;">Critères de recherche</div>
 
           {entries.map((e, i) => (
             <div key={e.id} class="srch-entry">
               {/* Sélecteur de champ */}
               <select value={e.field}
                 onChange={ev => updateEntry(e.id, { field: (ev.target as HTMLSelectElement).value as SearchField, value: '', value2: '' })}
-                style="flex:0 0 110px;padding:8px 6px;border-radius:8px;border:1.5px solid var(--teal);font-family:'Inter',sans-serif;font-size:12px;font-weight:600;background:var(--teal-light);color:var(--teal);outline:none;">
+                style="flex:0 0 110px;box-sizing:border-box;padding:8px 6px;border-radius:8px;border:1.5px solid var(--teal);font-family:'Inter',sans-serif;font-size:12px;font-weight:600;background:var(--teal-light);color:var(--teal);outline:none;">
                 <option value="text">🔤 Texte</option>
                 <option value="date">📅 Date</option>
                 <option value="cat">🏷 Catégorie</option>
@@ -194,14 +194,14 @@ export function SearchPage() {
               )}
 
               {e.field === 'date' && (
-                <div style="flex:1;display:flex;gap:4px;">
+                <div style="flex:1;min-width:0;display:flex;gap:4px;">
                   <input type="date" value={e.value}
                     onChange={ev => updateEntry(e.id, { value: (ev.target as HTMLInputElement).value })}
-                    style="flex:1;padding:7px 6px;border-radius:8px;border:1.5px solid var(--border);font-family:'Inter',sans-serif;font-size:12px;background:var(--bg);color:var(--text);outline:none;" />
-                  <span style="align-self:center;font-size:11px;color:var(--text3);">→</span>
+                    style="flex:1;min-width:0;padding:7px 4px;border-radius:8px;border:1.5px solid var(--border);font-family:'Inter',sans-serif;font-size:11px;background:var(--bg);color:var(--text);outline:none;box-sizing:border-box;" />
+                  <span style="flex:0 0 auto;align-self:center;font-size:11px;color:var(--text3);">→</span>
                   <input type="date" value={e.value2} placeholder="fin"
                     onChange={ev => updateEntry(e.id, { value2: (ev.target as HTMLInputElement).value })}
-                    style="flex:1;padding:7px 6px;border-radius:8px;border:1.5px solid var(--border);font-family:'Inter',sans-serif;font-size:12px;background:var(--bg);color:var(--text);outline:none;" />
+                    style="flex:1;min-width:0;padding:7px 4px;border-radius:8px;border:1.5px solid var(--border);font-family:'Inter',sans-serif;font-size:11px;background:var(--bg);color:var(--text);outline:none;box-sizing:border-box;" />
                 </div>
               )}
 
@@ -217,16 +217,16 @@ export function SearchPage() {
               )}
 
               {e.field === 'amount' && (
-                <div style="flex:1;display:flex;gap:4px;">
+                <div style="flex:1;min-width:0;display:flex;gap:4px;">
                   <input type="text" inputMode="decimal" placeholder="Min €"
                     value={e.value}
                     onInput={ev => updateEntry(e.id, { value: (ev.target as HTMLInputElement).value })}
-                    style="flex:1;padding:8px 6px;border-radius:8px;border:1.5px solid var(--border);font-family:'Inter',sans-serif;font-size:13px;background:var(--bg);color:var(--text);outline:none;" />
-                  <span style="align-self:center;font-size:11px;color:var(--text3);">→</span>
+                    style="flex:1;min-width:0;padding:8px 4px;border-radius:8px;border:1.5px solid var(--border);font-family:'Inter',sans-serif;font-size:13px;background:var(--bg);color:var(--text);outline:none;box-sizing:border-box;" />
+                  <span style="flex:0 0 auto;align-self:center;font-size:11px;color:var(--text3);">→</span>
                   <input type="text" inputMode="decimal" placeholder="Max €"
                     value={e.value2}
                     onInput={ev => updateEntry(e.id, { value2: (ev.target as HTMLInputElement).value })}
-                    style="flex:1;padding:8px 6px;border-radius:8px;border:1.5px solid var(--border);font-family:'Inter',sans-serif;font-size:13px;background:var(--bg);color:var(--text);outline:none;" />
+                    style="flex:1;min-width:0;padding:8px 4px;border-radius:8px;border:1.5px solid var(--border);font-family:'Inter',sans-serif;font-size:13px;background:var(--bg);color:var(--text);outline:none;box-sizing:border-box;" />
                 </div>
               )}
 
@@ -298,12 +298,12 @@ export function SearchPage() {
         {/* ── Montant global + Tri ── */}
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px;">
           <div>
-            <div class="srch-label">Min global (€)</div>
+            <div class="srch-label">Min (€)</div>
             <input type="text" inputMode="decimal" placeholder="0" value={amtMin}
               onInput={e => setAmtMin((e.target as HTMLInputElement).value)} style={INP} />
           </div>
           <div>
-            <div class="srch-label">Max global (€)</div>
+            <div class="srch-label">Max (€)</div>
             <input type="text" inputMode="decimal" placeholder="∞" value={amtMax}
               onInput={e => setAmtMax((e.target as HTMLInputElement).value)} style={INP} />
           </div>

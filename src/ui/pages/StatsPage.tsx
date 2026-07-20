@@ -1,7 +1,7 @@
 import { h } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { useSignal } from '../hooks/useSignal';
-import { appData, currentAccountId, currentRoute } from '../../store';
+import { appData, currentAccountId, currentViewMode, showNeutrals } from '../../store';
 import { renderStats, setStatsRefreshCallback } from '../stats';
 import { currentMonthKey } from '../../core/balance';
 import { useState } from 'preact/hooks';
@@ -25,14 +25,15 @@ export function StatsPage() {
   const ref       = useRef<HTMLDivElement>(null);
 
   const [month, setMonth] = useState<MonthKey>(currentMonthKey);
-  const [mode,  setMode]  = useState<'reel'|'previsionnel'>('reel');
+  const mode  = useSignal(currentViewMode) as 'reel' | 'previsionnel';
+  const showN = useSignal(showNeutrals);
 
   useEffect(() => {
     if (!data) return;
     renderStats(data, month, accountId, mode);
     setStatsRefreshCallback(() => renderStats(data, month, accountId, mode));
     return () => setStatsRefreshCallback(() => {});
-  }, [data, month, accountId, mode]);
+  }, [data, month, accountId, mode, showN]);
 
   return (
     <div class="section active" id="sec-stats" ref={ref}>
@@ -40,10 +41,6 @@ export function StatsPage() {
         <button class="mn-arrow" onClick={() => setMonth(m => changeMonth(m, -1))}>‹</button>
         <span class="mn-lbl-stats">{monthLabel(month)}</span>
         <button class="mn-arrow" onClick={() => setMonth(m => changeMonth(m, 1))}>›</button>
-      </div>
-      <div class="mode-toggle">
-        <button class={`mode-btn${mode === 'reel' ? ' mode-on' : ''}`} onClick={() => setMode('reel')}>Réel</button>
-        <button class={`mode-btn${mode === 'previsionnel' ? ' mode-on' : ''}`} onClick={() => setMode('previsionnel')}>Prévisionnel</button>
       </div>
       <div id="stats-body"></div>
     </div>

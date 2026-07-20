@@ -45,6 +45,7 @@ export interface Transaction {
   transferId?:      TransferId;  // lien entre les deux jambes d'un virement
   creditAccountId?: AccountId;   // si dépense remboursement crédit : injecter aussi dans ce compte
   creditTxId?:      TxId;        // ID de la tx remboursement injectée dans le compte crédit (pour annulation)
+  neutral?:         boolean;     // exclue des stats et du solde prévu (hors budget courant)
 }
 
 // ── Récurrentes ───────────────────────────────────────────────

@@ -12,7 +12,7 @@ npx vitest run         # Lance tous les tests
 npx vitest run tests/core/service.test.ts  # Un seul fichier de test
 ```
 
-**Workflow test PC** : `npm run build` puis `npm run serve` → `localhost:3000` → Ctrl+Shift+R après chaque build (cache navigateur). Importer `www/moncarnetcompte_backup.json` via Analyse → Import JSON pour avoir les données réelles.
+**Workflow test PC** : `npm run build` puis `npm run serve` → `localhost:3000`. `vite preview` envoie des headers `no-cache` — pas besoin de Ctrl+Shift+R. Importer `www/moncarnetcompte_backup.json` via Analyse → Import JSON pour avoir les données réelles.
 
 **Port 8080 pris par un autre projet (SAD)** — toujours utiliser le port 3000.
 

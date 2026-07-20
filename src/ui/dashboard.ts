@@ -118,7 +118,7 @@ function renderTx(t: Transaction, data: AppData): string {
         <button class="tx-confirm" onclick="event.stopPropagation();confirmTx('${t.id}')" title="Valider">✓</button>
         <div class="tx-ico" style="background:${icoColor};opacity:.5">${cat.icon}</div>
         <div class="tx-body">
-          <div class="tx-desc">${escHtml(t.desc || cat.label)} <span class="badge-planned">Prévu</span></div>
+          <div class="tx-desc">${escHtml(t.desc || cat.label)} <span class="badge-planned">Prévu</span>${t.neutral ? ' <span class="badge-neutral">Neutre</span>' : ''}</div>
           <div class="tx-meta">
             ${cat.label}
             ${t.recurring ? '<span class="badge-rec">↺</span>' : ''}
@@ -137,7 +137,7 @@ function renderTx(t: Transaction, data: AppData): string {
     <div class="tx-item" onclick="openTxDetail('${t.id}')">
       <div class="tx-ico" style="background:${icoColor}">${cat.icon}</div>
       <div class="tx-body">
-        <div class="tx-desc">${escHtml(t.desc || cat.label)}</div>
+        <div class="tx-desc">${escHtml(t.desc || cat.label)}${t.neutral ? ' <span class="badge-neutral">Neutre</span>' : ''}</div>
         <div class="tx-meta">
           ${cat.label}
           ${t.recurring ? '<span class="badge-rec">↺</span>' : ''}

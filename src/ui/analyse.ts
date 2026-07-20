@@ -6,7 +6,7 @@ import { AppData, AccountId, MonthKey } from '../core/types';
 import { setAnchor, getAnchor, getMonthSummary, addGoal, deleteGoal } from '../core/service';
 import { getState, setState } from './app';
 import { Nav } from './router';
-import { currentAccountId, currentViewMonth } from '../store';
+import { currentAccountId, currentViewMonth, showNeutrals } from '../store';
 import { toast } from './toast';
 import { fmt, fmtAbs, inputToCents } from './format';
 import { getCatDef } from '../core/categories';
@@ -428,11 +428,12 @@ export function renderAnalyse(
   const inp = document.getElementById('inp-bgt') as HTMLInputElement | null;
   if (inp && data.budget && !inp.value) inp.value = String(data.budget / 100);
 
-  // Transactions réelles du mois
+  // Transactions réelles du mois (neutrales exclues sauf si showNeutrals coché)
   const txs = data.txs.filter(t =>
     t.accountId === accountId &&
     t.date.startsWith(month) &&
-    (mode === 'previsionnel' ? true : !t.planned)
+    (mode === 'previsionnel' ? true : !t.planned) &&
+    (!t.neutral || showNeutrals.value)
   );
 
   const TRANSFER_CATS = ['epargne_dep', 'livret', 'epargne'];

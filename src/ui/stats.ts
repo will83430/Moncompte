@@ -8,6 +8,7 @@ import { getCatDef } from '../core/categories';
 import { getBankBalance } from '../core/service';
 import { computeBalance, computeCreditBalance, prevMonth } from '../core/balance';
 import { fmt } from './format';
+import { showNeutrals } from '../store';
 
 let _barPeriod = 12;
 let _balPeriod = 12;
@@ -32,10 +33,12 @@ export function renderStats(
   _ctxMode = mode;
   _selectedDonutCat = null;
 
+  const showN = showNeutrals.value;
   const txs = data.txs.filter(t =>
     t.accountId === accountId &&
     t.date.startsWith(month) &&
-    (mode === 'reel' ? !t.planned : true)
+    (mode === 'reel' ? !t.planned : true) &&
+    (!t.neutral || showN)
   );
 
   const inc = txs.filter(t => t.kind === 'income'  || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
@@ -48,7 +51,8 @@ export function renderStats(
   const prevTxs = data.txs.filter(t =>
     t.accountId === accountId &&
     t.date.startsWith(prevMonthKey) &&
-    !t.planned
+    !t.planned &&
+    (!t.neutral || showN)
   );
   const prevInc = prevTxs.filter(t => t.kind === 'income'  || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
   const prevExp = prevTxs.filter(t => t.kind === 'expense' || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
@@ -272,9 +276,10 @@ function buildBarChart(
   const account  = data.accounts.find(a => a.id === accountId);
   const isCredit = account?.type === 'credit';
   const months = pastMonths(month, n);
+  const showN = showNeutrals.value;
   const pts = months.map(mk => {
     const txs = data.txs.filter(t =>
-      t.accountId === accountId && t.date.startsWith(mk) && (mode === 'reel' ? !t.planned : true)
+      t.accountId === accountId && t.date.startsWith(mk) && (mode === 'reel' ? !t.planned : true) && (!t.neutral || showN)
     );
     // Pour crédit : barres vertes = remboursé, barres rouges = emprunté
     const inc = isCredit

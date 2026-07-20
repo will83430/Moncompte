@@ -29,6 +29,7 @@ export function AddPage() {
   const [recurring,  setRecurring]  = useState(false);
   const [transferTo, setTransferTo] = useState(() => data.accounts.find(a => a.id !== accountId)?.id ?? '');
   const [creditAcc,  setCreditAcc]  = useState('');
+  const [neutral,    setNeutral]    = useState(false);
 
   const isTransfer = kind === 'transfer';
 
@@ -46,6 +47,7 @@ export function AddPage() {
   const handleKind = useCallback((k: FormKind) => {
     setKind(k);
     setCat(k === 'income' ? 'salaire' : 'autre_dep');
+    setNeutral(false);
     if (k === 'transfer') {
       const first = data.accounts.find(a => a.id !== accountId);
       if (first) setTransferTo(first.id);
@@ -62,6 +64,7 @@ export function AddPage() {
     setRecurring(false);
     setTransferTo(data.accounts.find(a => a.id !== accountId)?.id ?? '');
     setCreditAcc('');
+    setNeutral(false);
   }, []);
 
   const handleSubmit = useCallback(async (e: Event) => {
@@ -83,6 +86,7 @@ export function AddPage() {
           date:  date as IsoDate,
           desc:  desc.trim() || 'Virement',
           planned,
+          ...(neutral ? { neutral: true } : {}),
         }));
         toast('✓ Virement ajouté');
       } else {
@@ -96,6 +100,7 @@ export function AddPage() {
           planned,
           recurring,
           ...(creditAcc ? { creditAccountId: creditAcc as AccountId } : {}),
+          ...(neutral ? { neutral: true } : {}),
         }));
         toast(`✓ ${kind === 'income' ? 'Revenu' : 'Dépense'} ajouté${kind === 'income' ? '' : 'e'}`);
       }
@@ -105,7 +110,7 @@ export function AddPage() {
       toast('Erreur lors de l\'enregistrement');
       console.error(err);
     }
-  }, [desc, amount, date, cat, planned, recurring, kind, isTransfer, transferTo, creditAcc, accountId, data, reset]);
+  }, [desc, amount, date, cat, planned, recurring, neutral, kind, isTransfer, transferTo, creditAcc, accountId, data, reset]);
 
   const otherAccounts   = data.accounts.filter(a => a.id !== accountId);
   const savingsAccounts = data.accounts.filter(a => a.type === 'savings');
@@ -195,14 +200,24 @@ export function AddPage() {
               <input type="checkbox" checked={recurring} onChange={e => setRecurring((e.target as HTMLInputElement).checked)} />
               <div><div>Dépense récurrente</div><small>Se renouvelle automatiquement chaque mois</small></div>
             </label>
+            <label class="field-check">
+              <input type="checkbox" checked={neutral} onChange={e => setNeutral((e.target as HTMLInputElement).checked)} />
+              <div><div>Transaction neutre</div><small>Exclue des stats et du solde prévu</small></div>
+            </label>
           </>
         )}
 
         {isTransfer && (
-          <label class="field-check">
-            <input type="checkbox" checked={planned} onChange={e => setPlanned((e.target as HTMLInputElement).checked)} />
-            <div><div>Virement prévu</div><small>À décocher quand il est effectué</small></div>
-          </label>
+          <>
+            <label class="field-check">
+              <input type="checkbox" checked={planned} onChange={e => setPlanned((e.target as HTMLInputElement).checked)} />
+              <div><div>Virement prévu</div><small>À décocher quand il est effectué</small></div>
+            </label>
+            <label class="field-check">
+              <input type="checkbox" checked={neutral} onChange={e => setNeutral((e.target as HTMLInputElement).checked)} />
+              <div><div>Virement neutre</div><small>Exclu des stats et du solde prévu</small></div>
+            </label>
+          </>
         )}
 
         <button type="submit" class="modal-btn-save" style="width:100%;margin-top:8px;">Enregistrer</button>
