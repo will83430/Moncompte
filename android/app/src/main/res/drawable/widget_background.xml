@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Fond : teal profond → bleu nuit -->
+    <item>
+        <shape>
+            <gradient
+                android:startColor="#00706a"
+                android:endColor="#0a1628"
+                android:angle="135"/>
+            <corners android:radius="20dp"/>
+        </shape>
+    </item>
+
+    <!-- Bordure blanche subtile -->
+    <item>
+        <shape>
+            <solid android:color="#00000000"/>
+            <stroke
+                android:width="1dp"
+                android:color="#22FFFFFF"/>
+            <corners android:radius="20dp"/>
+        </shape>
+    </item>
+
+</layer-list>
