@@ -3,7 +3,7 @@
    ═══════════════════════════════════════════════════════════════ */
 
 import { AppData, AccountId, MonthKey } from '../core/types';
-import { setAnchor, getAnchor, getMonthSummary, addGoal, deleteGoal } from '../core/service';
+import { setAnchor, getAnchor, getMonthSummary, addGoal, deleteGoal, updateGoal } from '../core/service';
 import { getState, setState } from './app';
 import { Nav } from './router';
 import { currentAccountId, currentViewMonth, showNeutrals } from '../store';
