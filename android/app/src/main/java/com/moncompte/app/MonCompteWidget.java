@@ -26,7 +26,6 @@ public class MonCompteWidget extends AppWidgetProvider {
         String prevBalanceN = p.getString("prevBalanceN", "—");
         String income       = p.getString("income", "0 €");
         String expenses     = p.getString("expenses", "0 €");
-        String neutralLabel = p.getString("neutralLabel", "");
         boolean negative    = p.getBoolean("negative", false);
         boolean prevNeg     = p.getBoolean("prevNegative", false);
         boolean prevNegN    = p.getBoolean("prevNegativeN", false);
@@ -39,9 +38,6 @@ public class MonCompteWidget extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_prev_balance_n,  prevBalanceN);
         views.setTextViewText(R.id.widget_income,          income);
         views.setTextViewText(R.id.widget_expenses,        expenses);
-        views.setTextViewText(R.id.widget_neutral_label,   neutralLabel);
-        views.setViewVisibility(R.id.widget_neutral_row,
-                neutralLabel.isEmpty() ? android.view.View.GONE : android.view.View.VISIBLE);
 
         // Couleur solde réel : vert si positif, rouge si négatif
         int balColor = negative ? Color.parseColor("#FCA5A5") : Color.parseColor("#4ADE80");

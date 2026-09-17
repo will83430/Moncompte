@@ -74,7 +74,6 @@ export function updateWidget(data: AppData): void {
     const neutralExp = neutralTxs.filter(t => t.kind === 'expense' || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
     const neutralInc = neutralTxs.filter(t => t.kind === 'income'  || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
     const neutralNet = neutralInc - neutralExp;
-    const neutralLabel = neutralTxs.length > 0 ? (neutralNet >= 0 ? '+' : '') + fmtW(neutralNet) : '';
 
     // Transactions neutres planifiées du mois (pour delta PRÉV.+N)
     const plannedNeutralTxs = data.txs.filter(t =>
@@ -100,7 +99,6 @@ export function updateWidget(data: AppData): void {
       prevBalanceWithNeutral: prevBalNStr,
       income:                fmtW(inc),
       expenses:              fmtW(exp),
-      neutralLabel,
       negative:              displayBal < 0,
       prevNegative:          prevBal !== null && prevBal < 0,
       prevNegativeWithNeutral: prevBalN !== null && prevBalN < 0,
