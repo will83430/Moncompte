@@ -9,6 +9,7 @@ import { getBankBalance } from '../core/service';
 import { computeBalance, computeCreditBalance, prevMonth } from '../core/balance';
 import { fmt } from './format';
 import { showNeutrals } from '../store';
+import { localIsoDate, localMonthKey } from '../core/dates';
 
 let _barPeriod = 12;
 let _balPeriod = 12;
@@ -595,8 +596,8 @@ function buildDailyBalanceChart(
 ): string {
   const [y, m] = month.split('-').map(Number) as [number, number];
   const daysInMonth = new Date(y, m, 0).getDate();
-  const todayStr    = new Date().toISOString().slice(0, 10);
-  const isCurrentMonth = month === new Date().toISOString().slice(0, 7);
+  const todayStr    = localIsoDate();
+  const isCurrentMonth = month === localMonthKey();
 
   const anchor  = data.anchors.find(a => a.accountId === accountId);
   const prevMk  = prevMonth(month);

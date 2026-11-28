@@ -4,6 +4,7 @@
    ═══════════════════════════════════════════════════════════════ */
 
 import { BalanceAnchor, MonthKey, Transaction } from './types';
+import { localMonthKey } from './dates';
 
 // ── Helpers MonthKey ──────────────────────────────────────────
 
@@ -27,7 +28,7 @@ export function nextMonth(mk: MonthKey): MonthKey {
 }
 
 export function currentMonthKey(): MonthKey {
-  return new Date().toISOString().slice(0, 7) as MonthKey;
+  return localMonthKey() as MonthKey;
 }
 
 // ── Calcul du bilan mensuel ───────────────────────────────────

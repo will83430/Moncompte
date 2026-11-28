@@ -7,6 +7,7 @@ import { getCatDef, SYSTEM_CATS } from '../../core/categories';
 import { fmt, fmtDateShort } from '../format';
 import { toast } from '../toast';
 import type { AccountId, Transaction, TxId } from '../../core/types';
+import { localIsoDate, localMonthKey } from '../../core/dates';
 
 type Period      = 'all' | 'month' | '3m' | '6m' | '1y' | 'custom';
 type TxType      = 'all' | 'income' | 'expense' | 'transfer';
@@ -61,12 +62,12 @@ export function SearchPage() {
 
   const [fromBound, toBound] = useMemo(() => {
     const today = new Date();
-    const toStr = today.toISOString().slice(0, 10);
+    const toStr = localIsoDate(today);
     if (period === 'all')   return ['', ''];
-    if (period === 'month') return [today.toISOString().slice(0, 7) + '-01', toStr];
-    if (period === '3m')    return [addMonths(today, -3).toISOString().slice(0, 10), toStr];
-    if (period === '6m')    return [addMonths(today, -6).toISOString().slice(0, 10), toStr];
-    if (period === '1y')    return [addMonths(today, -12).toISOString().slice(0, 10), toStr];
+    if (period === 'month') return [localMonthKey(today) + '-01', toStr];
+    if (period === '3m')    return [localIsoDate(addMonths(today, -3)), toStr];
+    if (period === '6m')    return [localIsoDate(addMonths(today, -6)), toStr];
+    if (period === '1y')    return [localIsoDate(addMonths(today, -12)), toStr];
     return [dateFrom, dateTo];
   }, [period, dateFrom, dateTo]);
 

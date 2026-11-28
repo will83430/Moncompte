@@ -9,6 +9,7 @@ import { getState, setState } from './app';
 import { Nav, Router } from './router';
 import { toast } from './toast';
 import { inputToCents } from './format';
+import { localIsoDate } from '../core/dates';
 
 // ── Type actif (income / expense / transfer) ─────────────────
 
@@ -184,7 +185,7 @@ export function initAddForm() {
 // ── Helpers ───────────────────────────────────────────────────
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localIsoDate();
 }
 
 // Exposer globalement

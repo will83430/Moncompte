@@ -18,6 +18,7 @@ import type { MonthKey } from '../core/types';
 // En v5 : délègue au store réactif (signals)
 
 import { appData as _appDataSignal, setAppData as _setAppData } from '../store';
+import { localMonthKey } from '../core/dates';
 
 let _state: AppData | null = null;
 
@@ -46,7 +47,7 @@ export function updateWidget(data: AppData): void {
     const checkingAccount = data.accounts.find(a => a.type === 'checking');
     if (!checkingAccount) return;
     const accountId = checkingAccount.id;
-    const month = new Date().toISOString().slice(0, 7);
+    const month = localMonthKey();
 
     const txs = data.txs.filter(t =>
       t.accountId === accountId && t.date.startsWith(month) && !t.planned && !t.neutral

@@ -4,6 +4,7 @@
 
 import { AppData } from '../core/types';
 import { migrateV1toV2 } from '../core/migrations';
+import { localIsoDate } from '../core/dates';
 
 const BACKUP_FILE = 'moncarnetcompte_backup.json';
 const BACKUP_DIR  = 'EXTERNAL';
@@ -63,7 +64,7 @@ export async function restoreFromFilesystem(): Promise<AppData | null> {
 
 export function exportJSON(data: AppData): void {
   const payload = JSON.stringify(toExportPayload(data), null, 2);
-  const date    = new Date().toISOString().slice(0, 10);
+  const date    = localIsoDate();
   download(`moncarnetcompte_export_${date}.json`, payload, 'application/json');
 }
 
@@ -109,7 +110,7 @@ export function exportCSV(data: AppData): void {
     return `${t.date},${type},${t.cat},"${desc}",${sign}${amt}`;
   }).join('\n');
 
-  const date = new Date().toISOString().slice(0, 10);
+  const date = localIsoDate();
   download(`moncarnetcompte_${date}.csv`, '\uFEFF' + header + rows, 'text/csv');
 }
 
