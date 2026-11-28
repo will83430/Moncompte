@@ -113,6 +113,9 @@ export function PinPage() {
       if (locked) return;
       const ok = await Store.init(pin);
       if (ok) {
+        // Empreinte active : resynchronise le PIN du coffre avec le PIN réel
+        // (corrige un PIN mémorisé obsolète, ex. après un changement de PIN).
+        if (isBioEnabled()) { try { await enableBio(pin); } catch { /* coffre indisponible */ } }
         const data = await Store.load();
         if (bioAvail && !isBioEnabled()) {
           setPendingPin(pin); setPendingData(data); setBioOffer(true);
