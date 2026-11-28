@@ -12,7 +12,7 @@ npx vitest run         # Lance tous les tests
 npx vitest run tests/core/service.test.ts  # Un seul fichier de test
 ```
 
-**Workflow test PC** : `npm run build` puis `npm run serve` → `localhost:3000`. `vite preview` envoie des headers `no-cache` — pas besoin de Ctrl+Shift+R. Importer `www/moncarnetcompte_backup.json` via Analyse → Import JSON pour avoir les données réelles.
+**Workflow test PC** : `npm run build` puis `npm run serve` → `localhost:3000`. `vite preview` envoie des headers `no-cache` — pas besoin de Ctrl+Shift+R. Importer `data/moncarnetcompte_backup.json` via Analyse → Import JSON pour avoir les données réelles.
 
 **Port 8080 pris par un autre projet (SAD)** — toujours utiliser le port 3000.
 
@@ -57,7 +57,9 @@ L'app Preact (`src/main.tsx`) utilise **deux styles de composants coexistants** 
 
 ## Build Capacitor
 
-- `vite.config.ts` : `root: 'src'`, `outDir: '../www'`, `emptyOutDir: false` — les anciens assets ne sont pas supprimés, les noms de fichiers sont hachés (ex: `index-Cj6C3W36.js`).
+- `vite.config.ts` : `root: 'src'`, `outDir: '../www'`, `emptyOutDir: true` — `www/` est vidé à chaque build (noms hachés, ex: `index-Cj6C3W36.js`).
+- **Ne jamais mettre de données dans `www/`** : tout `www/` est copié dans l'APK. Les données du PC (sync WiFi `sync-server.mjs`, snapshots, imports) vivent dans `data/` (gitignoré).
+- `android/app/build.gradle` : `abiFilters 'arm64-v8a', 'armeabi-v7a'` — pas d'x86, donc pas d'émulateur x86.
 - `www/` = webDir Capacitor = ce qui tourne sur le mobile.
 - APK debug : `android/app/build/outputs/apk/debug/app-debug.apk`
 - Sauvegarde APK avant mise à jour : `adb shell pm path com.moncompte.app` puis `adb pull <path> old-backup.apk`

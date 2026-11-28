@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [tailwindcss()],
   build: {
     outDir: '../www',
-    emptyOutDir: false,
+    emptyOutDir: true,   // vide www/ à chaque build : pas d'anciens assets ni de données embarquées dans l'APK
     rollupOptions: {
       input: resolve(__dirname, 'src/index.html'),
     },
