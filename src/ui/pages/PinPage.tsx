@@ -46,10 +46,25 @@ export function PinPage() {
   const tryBio = useCallback(async () => {
     const ok = await authenticateWithBio();
     if (!ok) return;
-    const pin = await getStoredPin();
-    if (!pin) return;
+    let pin: string | null = null;
+    try {
+      pin = await getStoredPin();
+    } catch (e: any) {
+      console.error('[bio] lecture du PIN impossible', e?.code, e?.message ?? e);
+      setError(`Empreinte : coffre illisible (${e?.code ?? e?.message ?? 'erreur'}). Entrez votre PIN.`);
+      return;
+    }
+    if (!pin) {
+      console.error('[bio] aucun PIN mémorisé');
+      setError('Empreinte : aucun PIN mémorisé. Entrez votre PIN.');
+      return;
+    }
     const valid = await Store.init(pin);
     if (valid) doUnlock(await Store.load());
+    else {
+      console.error('[bio] PIN mémorisé refusé');
+      setError('Empreinte : PIN mémorisé obsolète. Entrez votre PIN.');
+    }
   }, []);
 
   const shake = useCallback(() => {
