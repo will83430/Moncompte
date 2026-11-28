@@ -2,12 +2,13 @@ import { h, Fragment } from 'preact';
 import { useState, useMemo, useCallback } from 'preact/hooks';
 import { useSignal } from '../hooks/useSignal';
 import { appData, currentAccountId, currentViewMonth, currentViewMode, setAppData, navigate } from '../../store';
-import { confirmTransaction, deleteTransaction, removeTransfer } from '../../core/service';
+import { confirmTransaction, deleteTransaction, removeTransfer, getOverduePlanned, postponePlanned } from '../../core/service';
 import { currentMonthKey } from '../../core/balance';
+import { localIsoDate } from '../../core/dates';
 import { getCatDef } from '../../core/categories';
 import { fmt, fmtDateShort } from '../format';
 import { toast } from '../toast';
-import type { AccountId, MonthKey, Transaction, TxId } from '../../core/types';
+import type { AccountId, IsoDate, MonthKey, Transaction, TxId } from '../../core/types';
 
 
 // ── DashPage ──────────────────────────────────────────────────
@@ -36,6 +37,23 @@ export function DashPage() {
     await setAppData(next);
     toast('✓ Transaction supprimée');
   }, [data]);
+
+  const postponeTx = useCallback(async (id: TxId) => {
+    await setAppData(postponePlanned(data, id, localIsoDate() as IsoDate));
+    toast('✓ Reportée à aujourd\'hui');
+  }, [data]);
+
+  // Planifiées des mois passés : elles ne comptent plus dans la prévision
+  const overdue = useMemo(
+    () => getOverduePlanned(data, accountId, currentMonthKey()),
+    [data, accountId],
+  );
+  const [showOverdue, setShowOverdue] = useState(false);
+  // Mois concernés (YYYY-MM), du plus ancien au plus récent
+  const overdueMonths = useMemo(
+    () => [...new Set(overdue.map(t => t.date.slice(0, 7)))].sort(),
+    [overdue],
+  );
 
   // ── Transactions filtrées ────────────────────────────────────
 
@@ -101,6 +119,55 @@ export function DashPage() {
           onInput={e => setSearch((e.target as HTMLInputElement).value)}
         />
       </div>
+
+      {/* Bannière planifiées en retard */}
+      {overdue.length > 0 && (
+        <div class="overdue-banner">
+          <button class="overdue-head" onClick={() => setShowOverdue(!showOverdue)}>
+            <span>
+              ⚠️ {overdue.length} planifiée{overdue.length > 1 ? 's' : ''} en retard
+              <span class="overdue-months">
+                {' en '}
+                {overdueMonths.map((m, i) => (
+                  <Fragment key={m}>
+                    {i > 0 && (i === overdueMonths.length - 1 ? ' et ' : ', ')}
+                    <span
+                      class={`overdue-month${m === month && mode === 'previsionnel' ? ' current' : ''}`}
+                      title="Afficher ce mois en mode Prévision"
+                      onClick={e => {
+                        e.stopPropagation();
+                        currentViewMonth.value = m;
+                        // Les planifiées ne sont visibles qu'en mode Prévision
+                        currentViewMode.value  = 'previsionnel';
+                      }}
+                    >{monthLabel(m).toLowerCase()}</span>
+                  </Fragment>
+                ))}
+              </span>
+            </span>
+            <span class="overdue-toggle">{showOverdue ? '▲' : '▼'}</span>
+          </button>
+          {showOverdue && (
+            <div class="overdue-list">
+              <div class="overdue-hint">
+                Leur mois est passé : elles ne comptent plus dans la prévision. Valide-les si le paiement a eu lieu, sinon supprime-les ou reporte-les à aujourd'hui.
+              </div>
+              {overdue.map(t => (
+                <div class="overdue-row" key={t.id}>
+                  <div class="overdue-info">
+                    <div class="overdue-desc">{t.desc || getCatDef(t.cat, data.customCats).label}</div>
+                    <div class="overdue-meta">{fmtDateShort(t.date)} · {(t.kind === 'income' || t.kind === 'transfer_in') ? '+' : '-'}{fmt(t.amountCents)}</div>
+                  </div>
+                  <button class="overdue-btn ok"   title="Valider (le paiement a eu lieu)" onClick={() => confirmTx(t.id)}>✓</button>
+                  <button class="overdue-btn move" title="Reporter à aujourd'hui"           onClick={() => postponeTx(t.id)}>↻</button>
+                  <button class="overdue-btn del"  title="Supprimer"
+                    onClick={() => { if (confirm(`Supprimer « ${t.desc} » du ${fmtDateShort(t.date)} ?`)) deleteTx(t.id); }}>✕</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Bannière récurrentes */}
       {pendingRecs.length > 0 && (

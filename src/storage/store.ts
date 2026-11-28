@@ -13,6 +13,21 @@ import { deriveKey, encrypt, decrypt, generateSalt, saltToHex, saltFromHex } fro
 
 const KEY_SALT = 'mc5_salt';
 const KEY_DATA = 'mc5_data';
+const KEY_PIN_LEN = 'mc5_pin_len';   // longueur du PIN (4 historique, 6 désormais)
+
+export const NEW_PIN_LENGTH = 6;
+
+// Format de la sauvegarde auto chiffrée (fichier Filesystem)
+export const BACKUP_FORMAT = 'mc5-enc' as const;
+export interface EncryptedBackup {
+  format: typeof BACKUP_FORMAT;
+  salt:   string;   // sel PBKDF2 (hex) utilisé pour dériver la clé
+  data:   string;   // iv:ciphertext (hex), voir crypto.ts
+}
+export function isEncryptedBackup(raw: unknown): raw is EncryptedBackup {
+  const r = raw as Record<string, unknown> | null;
+  return !!r && r['format'] === BACKUP_FORMAT && typeof r['salt'] === 'string' && typeof r['data'] === 'string';
+}
 
 // Clé en mémoire — jamais persistée
 let _key: CryptoKey | null = null;
@@ -47,6 +62,7 @@ export const Store = {
 
       if (isNew) {
         localStorage.setItem(KEY_SALT, saltToHex(salt));
+        localStorage.setItem(KEY_PIN_LEN, String(pin.length));
         const data = initialData ?? emptyAppData();
         await this.save(data);
       } else {
@@ -99,6 +115,73 @@ export const Store = {
   cleanupV1(): void {
     ['mc4_salt', 'mc4_data', 'mc4_balref', 'mc4_accounts', 'mc4_cats', 'mc4_curaccount']
       .forEach(k => localStorage.removeItem(k));
+  },
+
+  /**
+   * Chiffre un objet pour la sauvegarde auto (fichier sur le téléphone),
+   * avec la même clé que les données et le sel courant.
+   */
+  async encryptBackup(payload: unknown): Promise<EncryptedBackup> {
+    if (!_key) throw new Error('Store non initialisé');
+    const salt = localStorage.getItem(KEY_SALT);
+    if (!salt) throw new Error('Sel absent');
+    return { format: BACKUP_FORMAT, salt, data: await encrypt(_key, payload) };
+  },
+
+  /**
+   * Déchiffre une sauvegarde auto.
+   * - Même sel que le stockage courant : utilise la clé en mémoire.
+   * - Sinon (sauvegarde d'une autre installation) : il faut le PIN de cette sauvegarde.
+   * @returns null si le PIN est faux ou manquant
+   */
+  async decryptBackup<T = unknown>(backup: EncryptedBackup, pin?: string): Promise<T | null> {
+    try {
+      if (_key && backup.salt === localStorage.getItem(KEY_SALT)) {
+        return await decrypt<T>(_key, backup.data);
+      }
+      if (!pin) return null;
+      const key = await deriveKey(pin, saltFromHex(backup.salt));
+      return await decrypt<T>(key, backup.data);
+    } catch {
+      return null;
+    }
+  },
+
+  /** Longueur du PIN actuel (4 si l'info est absente : anciens PIN) */
+  pinLength(): number {
+    const n = Number(localStorage.getItem(KEY_PIN_LEN));
+    return n >= 4 && n <= 8 ? n : 4;
+  },
+
+  /**
+   * Change le PIN : vérifie l'ancien, puis rechiffre toutes les données
+   * avec un nouveau sel et une clé dérivée du nouveau PIN.
+   * @returns 'ok' | 'bad-old' | 'invalid-new'
+   */
+  async changePin(oldPin: string, newPin: string): Promise<'ok' | 'bad-old' | 'invalid-new'> {
+    if (!/^\d+$/.test(newPin) || newPin.length !== NEW_PIN_LENGTH) return 'invalid-new';
+    const saltHex = localStorage.getItem(KEY_SALT);
+    const stored  = localStorage.getItem(KEY_DATA);
+    if (!saltHex || !stored) return 'bad-old';
+
+    let data: AppData;
+    try {
+      const oldKey = await deriveKey(oldPin, saltFromHex(saltHex));
+      data = await decrypt<AppData>(oldKey, stored);
+    } catch {
+      return 'bad-old';
+    }
+
+    // Tout est préparé avant d'écrire : en cas d'erreur, rien n'est modifié
+    const newSalt = generateSalt();
+    const newKey  = await deriveKey(newPin, newSalt);
+    const encrypted = await encrypt(newKey, data);
+
+    localStorage.setItem(KEY_SALT, saltToHex(newSalt));
+    localStorage.setItem(KEY_DATA, encrypted);
+    localStorage.setItem(KEY_PIN_LEN, String(newPin.length));
+    _key = newKey;
+    return 'ok';
   },
 
   /** Déconnecte — efface la clé en mémoire */

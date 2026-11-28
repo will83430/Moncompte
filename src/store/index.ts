@@ -7,6 +7,7 @@ import type { AppData } from '../core/types';
 import { Store as CryptoStore } from '../storage/store';
 import { scheduleAutoBackup } from '../services/backup';
 import { scheduleAutoSync } from '../services/sync';
+import { localMonthKey } from '../core/dates';
 
 // ── Signals ──────────────────────────────────────────────────
 
@@ -60,7 +61,7 @@ export const appData          = signal<AppData | null>(null);
 export const currentRoute     = signal<string>('dash');
 export const currentAccountId = signal<string>('cc');
 export const isLocked         = signal<boolean>(true);
-export const currentViewMonth = signal<string>(new Date().toISOString().slice(0, 7));
+export const currentViewMonth = signal<string>(localMonthKey());
 export const currentViewMode  = signal<'reel' | 'previsionnel'>('reel');
 export const showNeutrals     = signal<boolean>(false);
 

@@ -1,10 +1,18 @@
 /* ═══════════════════════════════════════════════════════════════
    biometric.ts — Authentification biométrique (empreinte / face)
-   Après succès biométrique, récupère le PIN stocké pour déverrouiller.
+   Après succès biométrique, récupère le PIN gardé dans le Keystore Android
+   (SecureStorage) pour déverrouiller. Jamais dans localStorage.
    ═══════════════════════════════════════════════════════════════ */
 
+import { SecureStorage } from '@aparajita/capacitor-secure-storage';
+
 const BIO_KEY     = 'mc5_bio_enabled';
-const BIO_PIN_KEY = 'mc5_bio_pin';
+const BIO_PIN_KEY = 'mc5_bio_pin';   // ANCIEN emplacement (localStorage, base64 = en clair) — migré puis effacé
+const SECURE_PIN  = 'bio_pin';       // nouvel emplacement : Android Keystore via SecureStorage
+
+// Import direct : ne JAMAIS renvoyer un plugin Capacitor depuis une fonction async
+// (await appelle .then() sur le proxy → « SecureStorage.then() is not implemented »).
+const secure = () => SecureStorage;
 
 // ── Activation / désactivation ────────────────────────────────
 
@@ -12,21 +20,32 @@ export function isBioEnabled(): boolean {
   return localStorage.getItem(BIO_KEY) === '1';
 }
 
-export function enableBio(pin: string): void {
-  // Stockage du PIN obfusqué — la vraie sécurité vient de la biométrie OS
-  localStorage.setItem(BIO_PIN_KEY, btoa(unescape(encodeURIComponent(pin))));
+/** Mémorise le PIN dans le coffre Android (Keystore) pour le déverrouillage biométrique. */
+export async function enableBio(pin: string): Promise<void> {
+  const ss = secure();
+  await ss.setItem(SECURE_PIN, pin);
+  localStorage.removeItem(BIO_PIN_KEY);
   localStorage.setItem(BIO_KEY, '1');
 }
 
-export function disableBio(): void {
+export async function disableBio(): Promise<void> {
   localStorage.removeItem(BIO_PIN_KEY);
   localStorage.removeItem(BIO_KEY);
+  try { await secure().removeItem(SECURE_PIN); } catch { /* plugin absent */ }
 }
 
-export function getStoredPin(): string | null {
-  const raw = localStorage.getItem(BIO_PIN_KEY);
-  if (!raw) return null;
-  try { return decodeURIComponent(escape(atob(raw))); } catch { return null; }
+/** PIN mémorisé pour la biométrie. Migre l'ancien PIN en clair vers le Keystore. */
+export async function getStoredPin(): Promise<string | null> {
+  const ss = secure();
+  const legacy = localStorage.getItem(BIO_PIN_KEY);
+  if (legacy) {
+    let pin: string | null = null;
+    try { pin = decodeURIComponent(escape(atob(legacy))); } catch { /* illisible */ }
+    if (pin) await ss.setItem(SECURE_PIN, pin);
+    localStorage.removeItem(BIO_PIN_KEY);
+    return pin;
+  }
+  return await ss.getItem(SECURE_PIN);
 }
 
 // ── Vérification disponibilité ────────────────────────────────

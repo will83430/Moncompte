@@ -334,3 +334,22 @@ optgroup{background:#f9f9f9;color:var(--text2);font-style:normal;}
 /* ─── SCROLLBAR ─── */
 ::-webkit-scrollbar{width:4px;}
 ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+/* ── Planifiées en retard (DashPage) ── */
+.overdue-banner{background:var(--orange-bg);border:1px solid rgba(217,119,6,.25);border-radius:var(--radius);margin:8px 14px;overflow:hidden;}
+.overdue-head{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;background:none;border:none;padding:10px 14px;font-size:13px;font-weight:600;color:var(--orange);cursor:pointer;text-align:left;}
+.overdue-toggle{font-size:10px;}
+.overdue-list{border-top:1px solid rgba(217,119,6,.2);padding:6px 10px 10px;}
+.overdue-hint{font-size:11px;color:var(--text2);padding:4px 4px 8px;line-height:1.4;}
+.overdue-row{display:flex;align-items:center;gap:6px;padding:6px 4px;border-top:1px solid rgba(0,0,0,.05);}
+.overdue-row:first-of-type{border-top:none;}
+.overdue-info{flex:1;min-width:0;}
+.overdue-desc{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.overdue-meta{font-size:11px;color:var(--text2);}
+.overdue-btn{width:32px;height:32px;border-radius:8px;border:1px solid rgba(0,0,0,.1);background:#fff;font-size:14px;cursor:pointer;flex-shrink:0;}
+.overdue-btn.ok{color:#16a34a;}
+.overdue-btn.move{color:#2563eb;}
+.overdue-btn.del{color:#dc2626;}
+.overdue-months{font-weight:500;}
+.overdue-month{text-decoration:underline;text-underline-offset:2px;cursor:pointer;}
+.overdue-month.current{text-decoration:none;font-weight:700;cursor:default;}

@@ -273,3 +273,40 @@ describe('getBankBalance', () => {
     expect(getBankBalance(data, '2025-02' as MonthKey, CC)).toBe(300000);
   });
 });
+
+// ── Planifiées en retard ──────────────────────────────────────
+
+import { getOverduePlanned, postponePlanned } from '../../src/core/service';
+
+describe('getOverduePlanned', () => {
+  it('ne retient que les planifiées des mois passés du compte', () => {
+    let data = emptyData();
+    data = addTransaction(data, expenseTx(520,  '2026-09-30', true));   // en retard
+    data = addTransaction(data, expenseTx(3391, '2026-10-05', true));   // en retard
+    data = addTransaction(data, expenseTx(1000, '2026-11-02', true));   // mois courant : pas en retard
+    data = addTransaction(data, expenseTx(2000, '2026-09-10', false));  // réelle : ignorée
+    data = addTransaction(data, { ...expenseTx(700, '2026-08-01', true), accountId: LIVRET }); // autre compte
+
+    const overdue = getOverduePlanned(data, CC, '2026-11' as MonthKey);
+    expect(overdue.map(t => t.amountCents)).toEqual([520, 3391]);
+  });
+});
+
+describe('postponePlanned', () => {
+  it('déplace la date et la tx reste planifiée', () => {
+    const data = addTransaction(emptyData(), expenseTx(520, '2026-09-30', true));
+    const id = data.txs[0]!.id;
+    const next = postponePlanned(data, id, '2026-11-28' as IsoDate);
+    expect(next.txs[0]!.date).toBe('2026-11-28');
+    expect(next.txs[0]!.planned).toBe(true);
+  });
+
+  it('déplace les deux jambes d\'un virement', () => {
+    const data = addTransfer(emptyData(), {
+      fromAccountId: CC, toAccountId: LIVRET, amountCents: 5000,
+      date: '2026-09-15' as IsoDate, desc: 'épargne', planned: true,
+    });
+    const next = postponePlanned(data, data.txs[0]!.id, '2026-11-28' as IsoDate);
+    expect(next.txs.map(t => t.date)).toEqual(['2026-11-28', '2026-11-28']);
+  });
+});

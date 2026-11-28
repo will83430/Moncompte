@@ -8,11 +8,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run build          # Compile src/ → www/ (Vite)
 npm run serve          # Sert www/ sur localhost:3000 (test PC)
 npm run deploy         # build + cap sync + APK + adb install (mobile connecté USB)
+npm run deploy:release # idem en RELEASE (R8, non debuggable, ~13 Mo) — à utiliser pour le téléphone
 npx vitest run         # Lance tous les tests
 npx vitest run tests/core/service.test.ts  # Un seul fichier de test
 ```
 
-**Workflow test PC** : `npm run build` puis `npm run serve` → `localhost:3000`. `vite preview` envoie des headers `no-cache` — pas besoin de Ctrl+Shift+R. Importer `www/moncarnetcompte_backup.json` via Analyse → Import JSON pour avoir les données réelles.
+**Workflow test PC** : `npm run build` puis `npm run serve` → `localhost:3000`. `vite preview` envoie des headers `no-cache` — pas besoin de Ctrl+Shift+R. Importer `data/moncarnetcompte_backup.json` via Analyse → Import JSON pour avoir les données réelles.
 
 **Port 8080 pris par un autre projet (SAD)** — toujours utiliser le port 3000.
 
@@ -38,7 +39,7 @@ L'app Preact (`src/main.tsx`) utilise **deux styles de composants coexistants** 
 
 2. **Modules TS legacy** (`src/ui/*.ts` — `analyse.ts`, `stats.ts`, `dashboard.ts`, etc.) — génèrent du HTML en string avec des fonctions globales `window.*` (ex: `showBilTip`, `setBarPeriod`). Ces modules sont **toujours actifs** dans l'app Preact ; ils sont appelés via `(window as any).xxx = ...` dans `main.tsx` ou directement depuis les pages TSX.
 
-`src/ui/rec.ts`, `src/ui/router.ts` et `src/main.ts` sont des vestiges de l'ancienne app vanilla — présents dans `src/` mais jamais importés par le build Preact actuel.
+Vestiges de l'ancienne app vanilla **encore reliés au build** : `app.ts` (`getState`/`setState`, `updateWidget`, ancien `boot()` inutilisé), `router.ts` (`Nav`, `Router.refresh`), `rec.ts`, `dashboard.ts`, `header.ts`, `pin.ts`. `txModal.ts`, `analyse.ts` et `stats.ts` en dépendent : ne pas les supprimer sans migrer ces usages. Vérifier l'arbre d'imports depuis `src/main.tsx` avant toute suppression.
 
 ### Stockage
 - `src/storage/store.ts` — AES-GCM 256 bits, clé dérivée du PIN (PBKDF2 100k iter), jamais persistée
@@ -57,7 +58,10 @@ L'app Preact (`src/main.tsx`) utilise **deux styles de composants coexistants** 
 
 ## Build Capacitor
 
-- `vite.config.ts` : `root: 'src'`, `outDir: '../www'`, `emptyOutDir: false` — les anciens assets ne sont pas supprimés, les noms de fichiers sont hachés (ex: `index-Cj6C3W36.js`).
+- `vite.config.ts` : `root: 'src'`, `outDir: '../www'`, `emptyOutDir: true` — `www/` est vidé à chaque build (noms hachés, ex: `index-Cj6C3W36.js`).
+- **Ne jamais mettre de données dans `www/`** : tout `www/` est copié dans l'APK. Les données du PC (sync WiFi `sync-server.mjs`, snapshots, imports) vivent dans `data/` (gitignoré).
+- `android/app/build.gradle` : `abiFilters 'arm64-v8a', 'armeabi-v7a'` — pas d'x86, donc pas d'émulateur x86.
+- Release : `minifyEnabled true` + `shrinkResources true`. Règles R8 dans `android/app/proguard-rules.pro` (scanner QR OutSystems). Signature : `/home/will/moncompte.keystore`, mots de passe dans `android/local.properties` (non versionné). Debug ET release sont signés avec cette clé → mise à jour sur place possible. **Ne jamais perdre ce keystore** : sans lui, impossible de mettre l'appli à jour sans la désinstaller.
 - `www/` = webDir Capacitor = ce qui tourne sur le mobile.
 - APK debug : `android/app/build/outputs/apk/debug/app-debug.apk`
 - Sauvegarde APK avant mise à jour : `adb shell pm path com.moncompte.app` puis `adb pull <path> old-backup.apk`

@@ -9,3 +9,9 @@ www/moncarnetcompte_backup.json
 www/cc_missing_txs.json
 src/moncarnetcompte_backup.json
 src/css/
+
+# Procès du skill /court
+.court/
+
+# Données bancaires du PC (sync WiFi, snapshots) — jamais dans www/ ni dans l'APK
+data/

@@ -5,7 +5,9 @@ import { appData, setAppData, currentAccountId } from '../../store';
 import { addAccount, updateAccount, deleteAccountData } from '../../core/service';
 import { parseCSV, markDuplicates, importCsvRows } from '../../services/csv-import';
 import { getCatDef } from '../../core/categories';
-import { isBioEnabled, isBioAvailable, disableBio } from '../../services/biometric';
+import { isBioEnabled, isBioAvailable, disableBio, enableBio } from '../../services/biometric';
+import { Store, NEW_PIN_LENGTH } from '../../storage/store';
+import { scheduleAutoBackup } from '../../services/backup';
 import { exportPDF } from '../../services/pdf-export';
 import { currentMonthKey } from '../../core/balance';
 import { toast } from '../toast';
@@ -106,7 +108,7 @@ export function SettingsPage() {
             </div>
             {bioEnabled && (
               <button class="modal-btn-cancel" style="padding:8px 14px;font-size:13px;"
-                onClick={() => { disableBio(); setBioEnabled(false); toast('Biométrie désactivée'); }}>
+                onClick={async () => { await disableBio(); setBioEnabled(false); toast('Biométrie désactivée'); }}>
                 Désactiver
               </button>
             )}
@@ -116,6 +118,8 @@ export function SettingsPage() {
           </div>
         </div>
       )}
+
+      <ChangePinCard />
 
       <div style="margin-top:20px;">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
@@ -362,6 +366,79 @@ function CsvImport() {
               Importer {newCount > 0 ? newCount : ''} transaction{newCount > 1 ? 's' : ''}
             </button>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+// ── Changer le PIN ────────────────────────────────────────────
+
+function ChangePinCard() {
+  const [open,    setOpen]    = useState(false);
+  const [oldPin,  setOldPin]  = useState('');
+  const [newPin,  setNewPin]  = useState('');
+  const [newPin2, setNewPin2] = useState('');
+  const [busy,    setBusy]    = useState(false);
+  const [msg,     setMsg]     = useState('');
+
+  const reset = () => { setOldPin(''); setNewPin(''); setNewPin2(''); setMsg(''); };
+
+  const submit = async () => {
+    setMsg('');
+    if (!new RegExp(`^\\d{${NEW_PIN_LENGTH}}$`).test(newPin)) { setMsg(`Le nouveau PIN doit faire ${NEW_PIN_LENGTH} chiffres.`); return; }
+    if (newPin !== newPin2) { setMsg('Les deux nouveaux PIN ne correspondent pas.'); return; }
+    setBusy(true);
+    const res = await Store.changePin(oldPin, newPin);
+    setBusy(false);
+    if (res === 'bad-old')     { setMsg('PIN actuel incorrect.'); return; }
+    if (res === 'invalid-new') { setMsg(`Le nouveau PIN doit faire ${NEW_PIN_LENGTH} chiffres.`); return; }
+    // Empreinte : mettre à jour le PIN gardé dans le coffre
+    if (isBioEnabled()) { try { await enableBio(newPin); } catch { await disableBio(); } }
+    // Sauvegarde auto : la réécrire avec la nouvelle clé
+    if (appData.value) scheduleAutoBackup(appData.value);
+    reset(); setOpen(false);
+    toast('✓ PIN modifié');
+  };
+
+  const field = (label: string, value: string, set: (v: string) => void) => (
+    <label style="display:block;margin-bottom:10px;">
+      <div style="font-size:12px;color:var(--text2);margin-bottom:4px;">{label}</div>
+      <input
+        type="password" inputMode="numeric" autoComplete="off" maxLength={8}
+        value={value}
+        onInput={e => set((e.target as HTMLInputElement).value.replace(/\D/g, ''))}
+        style="width:100%;padding:10px 12px;border:1.5px solid var(--border,#e5e7eb);border-radius:10px;font-size:16px;letter-spacing:4px;font-family:'Inter',sans-serif;box-sizing:border-box;"
+      />
+    </label>
+  );
+
+  return (
+    <div class="card" style="margin-top:20px;padding:14px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <div>
+          <div style="font-weight:600;font-size:14px;">🔒 Code PIN</div>
+          <div style="font-size:12px;color:var(--text2);margin-top:2px;">
+            PIN actuel : {Store.pinLength()} chiffres
+            {Store.pinLength() < NEW_PIN_LENGTH && ` — passez à ${NEW_PIN_LENGTH} chiffres`}
+          </div>
+        </div>
+        <button class="modal-btn-cancel" style="padding:8px 14px;font-size:13px;"
+          onClick={() => { reset(); setOpen(!open); }}>
+          {open ? 'Annuler' : 'Changer'}
+        </button>
+      </div>
+      {open && (
+        <div style="margin-top:14px;">
+          {field('PIN actuel', oldPin, setOldPin)}
+          {field(`Nouveau PIN (${NEW_PIN_LENGTH} chiffres)`, newPin, setNewPin)}
+          {field('Confirmer le nouveau PIN', newPin2, setNewPin2)}
+          {msg && <div style="font-size:12px;color:#dc2626;margin-bottom:10px;">{msg}</div>}
+          <button disabled={busy} onClick={submit}
+            style="width:100%;padding:12px;background:var(--teal);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;">
+            {busy ? 'Chiffrement…' : 'Enregistrer le nouveau PIN'}
+          </button>
         </div>
       )}
     </div>

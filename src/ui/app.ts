@@ -10,12 +10,15 @@ import { PinUI } from './pin';
 import { scheduleAutoBackup, restoreFromFilesystem } from '../services/backup';
 import { scheduleAutoSync } from '../services/sync';
 import { computeBalance } from '../core/balance';
+import { getProjectedBalanceSplit } from '../core/service';
+import type { MonthKey } from '../core/types';
 
 // ── État global réactif ───────────────────────────────────────
 // Un seul objet mutable, toutes les mutations passent par setState()
 // En v5 : délègue au store réactif (signals)
 
 import { appData as _appDataSignal, setAppData as _setAppData } from '../store';
+import { localMonthKey } from '../core/dates';
 
 let _state: AppData | null = null;
 
@@ -44,7 +47,7 @@ export function updateWidget(data: AppData): void {
     const checkingAccount = data.accounts.find(a => a.type === 'checking');
     if (!checkingAccount) return;
     const accountId = checkingAccount.id;
-    const month = new Date().toISOString().slice(0, 7);
+    const month = localMonthKey();
 
     const txs = data.txs.filter(t =>
       t.accountId === accountId && t.date.startsWith(month) && !t.planned && !t.neutral
@@ -67,30 +70,12 @@ export function updateWidget(data: AppData): void {
     const [y, m] = month.split('-').map(Number) as [number, number];
     const label = new Date(y, m - 1, 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
 
-    // Transactions neutres réelles du mois (pour NEUTRES row + delta PRÉV.+N)
-    const neutralTxs = data.txs.filter(t =>
-      t.accountId === accountId && t.date.startsWith(month) && !t.planned && t.neutral
-    );
-    const neutralExp = neutralTxs.filter(t => t.kind === 'expense' || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
-    const neutralInc = neutralTxs.filter(t => t.kind === 'income'  || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
-    const neutralNet = neutralInc - neutralExp;
-    const neutralLabel = neutralTxs.length > 0 ? (neutralNet >= 0 ? '+' : '') + fmtW(neutralNet) : '';
-
-    // Transactions neutres planifiées du mois (pour delta PRÉV.+N)
-    const plannedNeutralTxs = data.txs.filter(t =>
-      t.accountId === accountId && t.date.startsWith(month) && t.planned && t.neutral
-    );
-    const plannedNeutralExp = plannedNeutralTxs.filter(t => t.kind === 'expense' || t.kind === 'transfer_out').reduce((s, t) => s + t.amountCents, 0);
-    const plannedNeutralInc = plannedNeutralTxs.filter(t => t.kind === 'income'  || t.kind === 'transfer_in').reduce((s, t) => s + t.amountCents, 0);
-    const plannedNeutralNet = plannedNeutralInc - plannedNeutralExp;
-
-    // Prévision fin de mois (neutres exclues)
-    const txsAvecPlanif = data.txs.filter(t => !t.neutral).map(t => t.planned ? { ...t, planned: false } : t);
-    const prevBal = anchor ? computeBalance(month as any, anchor, txsAvecPlanif) : null;
+    // Prévision : même calcul que l'en-tête de l'appli en mode Prévision
+    // (solde réel + planifiées du mois ; neutres planifiées masquées ou non)
+    const split = getProjectedBalanceSplit(data, month as MonthKey, accountId);
+    const prevBal  = split ? split.withoutNeutrals : null;
+    const prevBalN = split ? split.withNeutrals    : null;
     const prevBalStr = prevBal !== null ? (prevBal >= 0 ? '+' : '') + fmtW(prevBal) : '—';
-
-    // Prévision fin de mois (neutres incluses) = prévision + delta neutres du mois
-    const prevBalN = prevBal !== null ? prevBal + neutralNet + plannedNeutralNet : null;
     const prevBalNStr = prevBalN !== null ? (prevBalN >= 0 ? '+' : '') + fmtW(prevBalN) : '—';
 
     plugin.updateWidget({
@@ -100,7 +85,6 @@ export function updateWidget(data: AppData): void {
       prevBalanceWithNeutral: prevBalNStr,
       income:                fmtW(inc),
       expenses:              fmtW(exp),
-      neutralLabel,
       negative:              displayBal < 0,
       prevNegative:          prevBal !== null && prevBal < 0,
       prevNegativeWithNeutral: prevBalN !== null && prevBalN < 0,
@@ -124,7 +108,7 @@ export async function boot(): Promise<void> {
     }
     // Priorité 2 : backup Filesystem si pas de données v1
     if (!initialData) {
-      const fromFilesystem = await restoreFromFilesystem();
+      const fromFilesystem = await restoreFromFilesystem(pin);
       if (fromFilesystem) initialData = fromFilesystem;
     }
 

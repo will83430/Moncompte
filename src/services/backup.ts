@@ -4,6 +4,8 @@
 
 import { AppData } from '../core/types';
 import { migrateV1toV2 } from '../core/migrations';
+import { localIsoDate } from '../core/dates';
+import { Store, isEncryptedBackup } from '../storage/store';
 
 const BACKUP_FILE = 'moncarnetcompte_backup.json';
 const BACKUP_DIR  = 'EXTERNAL';
@@ -25,7 +27,10 @@ async function _doAutoBackup(data: AppData): Promise<void> {
     const Filesystem = getFilesystem();
     if (!Filesystem) return;
 
-    const payload = JSON.stringify(toExportPayload(data));
+    // Chiffrée avec la même clé que les données (PIN) : ce fichier est lisible
+    // par USB / adb, il ne doit jamais contenir les données en clair.
+    if (!Store.isUnlocked) return;
+    const payload = JSON.stringify(await Store.encryptBackup(toExportPayload(data)));
     await Filesystem.writeFile({
       path:      BACKUP_FILE,
       data:      payload,
@@ -40,7 +45,12 @@ async function _doAutoBackup(data: AppData): Promise<void> {
 
 // ── Restauration depuis Filesystem au démarrage ───────────────
 
-export async function restoreFromFilesystem(): Promise<AppData | null> {
+/**
+ * Lit la sauvegarde auto. Accepte l'ancien format en clair et le format chiffré.
+ * Sauvegarde chiffrée d'une autre installation : il faut son PIN (`pin`,
+ * sinon demandé à l'utilisateur).
+ */
+export async function restoreFromFilesystem(pin?: string): Promise<AppData | null> {
   try {
     if (!isNative()) return null;
     const Filesystem = getFilesystem();
@@ -53,6 +63,14 @@ export async function restoreFromFilesystem(): Promise<AppData | null> {
     });
 
     const raw = JSON.parse(result.data as string);
+    if (isEncryptedBackup(raw)) {
+      let plain = await Store.decryptBackup<Record<string, unknown>>(raw, pin);
+      if (!plain && !pin && typeof prompt === 'function') {
+        const asked = prompt('Cette sauvegarde a été chiffrée avec un autre PIN. Entrez ce PIN :');
+        if (asked) plain = await Store.decryptBackup<Record<string, unknown>>(raw, asked);
+      }
+      return plain ? parseBackupPayload(plain) : null;
+    }
     return parseBackupPayload(raw);
   } catch {
     return null;
@@ -63,7 +81,7 @@ export async function restoreFromFilesystem(): Promise<AppData | null> {
 
 export function exportJSON(data: AppData): void {
   const payload = JSON.stringify(toExportPayload(data), null, 2);
-  const date    = new Date().toISOString().slice(0, 10);
+  const date    = localIsoDate();
   download(`moncarnetcompte_export_${date}.json`, payload, 'application/json');
 }
 
@@ -109,7 +127,7 @@ export function exportCSV(data: AppData): void {
     return `${t.date},${type},${t.cat},"${desc}",${sign}${amt}`;
   }).join('\n');
 
-  const date = new Date().toISOString().slice(0, 10);
+  const date = localIsoDate();
   download(`moncarnetcompte_${date}.csv`, '\uFEFF' + header + rows, 'text/csv');
 }
 

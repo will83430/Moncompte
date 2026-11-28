@@ -25,8 +25,8 @@ import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
 
 const PORT        = 7789;
-const DATA_FILE   = path.join(process.cwd(), 'www', 'moncarnetcompte_backup.json');
-const SNAPSHOT_DIR = path.join(process.cwd(), 'www', 'snapshots');
+const DATA_FILE   = path.join(process.cwd(), 'data', 'moncarnetcompte_backup.json');
+const SNAPSHOT_DIR = path.join(process.cwd(), 'data', 'snapshots');
 const MAX_SNAPSHOTS = 10;
 
 // ── Rotation des snapshots ────────────────────────────────────

@@ -7,13 +7,14 @@ import { SYSTEM_CATS } from '../../core/categories';
 import { toast } from '../toast';
 import { inputToCents } from '../format';
 import type { IsoDate, AccountId } from '../../core/types';
+import { localIsoDate } from '../../core/dates';
 
 type FormKind = 'income' | 'expense' | 'transfer';
 
 const INCOME_GROUPS = ['Revenus pro', 'Revenus immo', 'Aides', 'Épargne', 'Divers'];
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localIsoDate();
 }
 
 export function AddPage() {

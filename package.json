@@ -7,7 +7,8 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "build": "vite build",
     "serve": "cd www && python3 -m http.server 3000",
-    "deploy": "vite build && npx cap sync android && cd android && ./gradlew assembleDebug && cd .. && adb install -r android/app/build/outputs/apk/debug/app-debug.apk"
+    "deploy": "vite build && npx cap sync android && cd android && ./gradlew assembleDebug && cd .. && adb install -r android/app/build/outputs/apk/debug/app-debug.apk",
+    "deploy:release": "vite build && npx cap sync android && cd android && ./gradlew assembleRelease && cd .. && adb install -r android/app/build/outputs/apk/release/app-release.apk"
   },
   "repository": {
     "type": "git",
@@ -22,6 +23,7 @@
   "homepage": "https://github.com/will83430/Moncompte#readme",
   "dependencies": {
     "@aparajita/capacitor-biometric-auth": "^10.0.0",
+    "@aparajita/capacitor-secure-storage": "^8.0.1",
     "@capacitor/android": "^8.3.0",
     "@capacitor/barcode-scanner": "^3.0.2",
     "@capacitor/cli": "^8.3.0",

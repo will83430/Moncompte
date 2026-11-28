@@ -1,9 +1,10 @@
 import { h } from 'preact';
 import { useState, useCallback, useEffect } from 'preact/hooks';
-import { Store } from '../../storage/store';
+import { Store, NEW_PIN_LENGTH } from '../../storage/store';
 import { appData, isLocked } from '../../store';
 import { isBioEnabled, isBioAvailable, authenticateWithBio, getStoredPin, enableBio } from '../../services/biometric';
 import type { AppData } from '../../core/types';
+import { scheduleAutoBackup } from '../../services/backup';
 
 type PinMode = 'create' | 'confirm' | 'enter';
 
@@ -12,11 +13,16 @@ const DIGITS = ['1','2','3','4','5','6','7','8','9','','0','⌫'] as const;
 function doUnlock(data: AppData) {
   appData.value  = data;
   isLocked.value = false;
+  // Réécrit la sauvegarde auto au format chiffré dès le déverrouillage
+  // (remplace une éventuelle ancienne sauvegarde en clair).
+  scheduleAutoBackup(data);
 }
 
 export function PinPage() {
   const isFirst = Store.isFirstLaunch();
   const [mode,        setMode]        = useState<PinMode>(isFirst ? 'create' : 'enter');
+  // Création : 6 chiffres. Saisie : longueur du PIN existant (4 pour les anciens PIN).
+  const pinLen = mode === 'enter' ? Store.pinLength() : NEW_PIN_LENGTH;
   const [buffer,      setBuffer]      = useState('');
   const [createPin,   setCreatePin]   = useState('');
   const [error,       setError]       = useState('');
@@ -40,10 +46,25 @@ export function PinPage() {
   const tryBio = useCallback(async () => {
     const ok = await authenticateWithBio();
     if (!ok) return;
-    const pin = getStoredPin();
-    if (!pin) return;
+    let pin: string | null = null;
+    try {
+      pin = await getStoredPin();
+    } catch (e: any) {
+      console.error('[bio] lecture du PIN impossible', e?.code, e?.message ?? e);
+      setError(`Empreinte : coffre illisible (${e?.code ?? e?.message ?? 'erreur'}). Entrez votre PIN.`);
+      return;
+    }
+    if (!pin) {
+      console.error('[bio] aucun PIN mémorisé');
+      setError('Empreinte : aucun PIN mémorisé. Entrez votre PIN.');
+      return;
+    }
     const valid = await Store.init(pin);
     if (valid) doUnlock(await Store.load());
+    else {
+      console.error('[bio] PIN mémorisé refusé');
+      setError('Empreinte : PIN mémorisé obsolète. Entrez votre PIN.');
+    }
   }, []);
 
   const shake = useCallback(() => {
@@ -65,7 +86,7 @@ export function PinPage() {
 
   const submit = useCallback(async (pin: string) => {
     if (mode === 'create') {
-      if (pin.length < 4) { setError('PIN trop court'); return; }
+      if (pin.length < NEW_PIN_LENGTH) { setError('PIN trop court'); return; }
       setCreatePin(pin);
       setMode('confirm');
       return;
@@ -92,6 +113,9 @@ export function PinPage() {
       if (locked) return;
       const ok = await Store.init(pin);
       if (ok) {
+        // Empreinte active : resynchronise le PIN du coffre avec le PIN réel
+        // (corrige un PIN mémorisé obsolète, ex. après un changement de PIN).
+        if (isBioEnabled()) { try { await enableBio(pin); } catch { /* coffre indisponible */ } }
         const data = await Store.load();
         if (bioAvail && !isBioEnabled()) {
           setPendingPin(pin); setPendingData(data); setBioOffer(true);
@@ -110,11 +134,11 @@ export function PinPage() {
   const press = useCallback((digit: string) => {
     if (locked) return;
     if (digit === '⌫') { setBuffer(b => b.slice(0, -1)); return; }
-    if (buffer.length >= 4) return;
+    if (buffer.length >= pinLen) return;
     const next = buffer + digit;
     setBuffer(next); setError('');
-    if (next.length === 4) setTimeout(() => { submit(next); setBuffer(''); }, 100);
-  }, [buffer, locked, submit]);
+    if (next.length === pinLen) setTimeout(() => { submit(next); setBuffer(''); }, 100);
+  }, [buffer, locked, submit, pinLen]);
 
   if (bioOffer && pendingData) {
     return (
@@ -129,7 +153,7 @@ export function PinPage() {
             Utilisez votre empreinte digitale pour déverrouiller l'app sans saisir votre PIN à chaque fois.
           </p>
           <button
-            onClick={() => { enableBio(pendingPin); doUnlock(pendingData); }}
+            onClick={async () => { try { await enableBio(pendingPin); } catch { /* coffre indisponible : PIN seul */ } doUnlock(pendingData); }}
             style="width:100%;padding:14px;background:var(--teal);color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:600;font-family:'Inter',sans-serif;cursor:pointer;margin-bottom:12px;">
             Activer l'empreinte
           </button>
@@ -147,11 +171,11 @@ export function PinPage() {
     <div id="pin-screen">
       <div class="pin-header">
         <div class="pin-logo">MonCarnetCompte</div>
-        <div class="pin-subtitle">{error || (mode === 'create' ? 'Créez votre PIN (4 chiffres)' : mode === 'confirm' ? 'Confirmez votre PIN' : 'Entrez votre PIN')}</div>
+        <div class="pin-subtitle">{error || (mode === 'create' ? `Créez votre PIN (${NEW_PIN_LENGTH} chiffres)` : mode === 'confirm' ? 'Confirmez votre PIN' : 'Entrez votre PIN')}</div>
       </div>
 
       <div class={`pin-dots ${shaking ? 'shake' : ''}`}>
-        {[0,1,2,3].map(i => <div key={i} class={`pin-dot ${i < buffer.length ? 'filled' : ''}`} />)}
+        {Array.from({ length: pinLen }, (_, i) => <div key={i} class={`pin-dot ${i < buffer.length ? 'filled' : ''}`} />)}
       </div>
 
       {lockSecs > 0 && <div style="text-align:center;font-size:13px;color:var(--text3);margin-bottom:8px;">{lockSecs}s</div>}

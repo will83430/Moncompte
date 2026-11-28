@@ -21,7 +21,6 @@ public class WidgetPlugin extends Plugin {
         String prevBalanceN     = call.getString("prevBalanceWithNeutral", "—");
         String income           = call.getString("income", "0 €");
         String expenses         = call.getString("expenses", "0 €");
-        String neutralLabel     = call.getString("neutralLabel", "");
         boolean negative        = Boolean.TRUE.equals(call.getBoolean("negative", false));
         boolean prevNeg         = Boolean.TRUE.equals(call.getBoolean("prevNegative", false));
         boolean prevNegN        = Boolean.TRUE.equals(call.getBoolean("prevNegativeWithNeutral", false));
@@ -36,7 +35,6 @@ public class WidgetPlugin extends Plugin {
         ed.putString("prevBalanceN",       prevBalanceN);
         ed.putString("income",             income);
         ed.putString("expenses",           expenses);
-        ed.putString("neutralLabel",       neutralLabel);
         ed.putBoolean("negative",          negative);
         ed.putBoolean("prevNegative",      prevNeg);
         ed.putBoolean("prevNegativeN",     prevNegN);
