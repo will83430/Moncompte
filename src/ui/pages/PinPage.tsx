@@ -4,6 +4,7 @@ import { Store } from '../../storage/store';
 import { appData, isLocked } from '../../store';
 import { isBioEnabled, isBioAvailable, authenticateWithBio, getStoredPin, enableBio } from '../../services/biometric';
 import type { AppData } from '../../core/types';
+import { scheduleAutoBackup } from '../../services/backup';
 
 type PinMode = 'create' | 'confirm' | 'enter';
 
@@ -12,6 +13,9 @@ const DIGITS = ['1','2','3','4','5','6','7','8','9','','0','⌫'] as const;
 function doUnlock(data: AppData) {
   appData.value  = data;
   isLocked.value = false;
+  // Réécrit la sauvegarde auto au format chiffré dès le déverrouillage
+  // (remplace une éventuelle ancienne sauvegarde en clair).
+  scheduleAutoBackup(data);
 }
 
 export function PinPage() {

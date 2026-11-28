@@ -108,7 +108,7 @@ export async function boot(): Promise<void> {
     }
     // Priorité 2 : backup Filesystem si pas de données v1
     if (!initialData) {
-      const fromFilesystem = await restoreFromFilesystem();
+      const fromFilesystem = await restoreFromFilesystem(pin);
       if (fromFilesystem) initialData = fromFilesystem;
     }
 

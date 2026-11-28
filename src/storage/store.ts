@@ -14,6 +14,18 @@ import { deriveKey, encrypt, decrypt, generateSalt, saltToHex, saltFromHex } fro
 const KEY_SALT = 'mc5_salt';
 const KEY_DATA = 'mc5_data';
 
+// Format de la sauvegarde auto chiffrée (fichier Filesystem)
+export const BACKUP_FORMAT = 'mc5-enc' as const;
+export interface EncryptedBackup {
+  format: typeof BACKUP_FORMAT;
+  salt:   string;   // sel PBKDF2 (hex) utilisé pour dériver la clé
+  data:   string;   // iv:ciphertext (hex), voir crypto.ts
+}
+export function isEncryptedBackup(raw: unknown): raw is EncryptedBackup {
+  const r = raw as Record<string, unknown> | null;
+  return !!r && r['format'] === BACKUP_FORMAT && typeof r['salt'] === 'string' && typeof r['data'] === 'string';
+}
+
 // Clé en mémoire — jamais persistée
 let _key: CryptoKey | null = null;
 
@@ -99,6 +111,36 @@ export const Store = {
   cleanupV1(): void {
     ['mc4_salt', 'mc4_data', 'mc4_balref', 'mc4_accounts', 'mc4_cats', 'mc4_curaccount']
       .forEach(k => localStorage.removeItem(k));
+  },
+
+  /**
+   * Chiffre un objet pour la sauvegarde auto (fichier sur le téléphone),
+   * avec la même clé que les données et le sel courant.
+   */
+  async encryptBackup(payload: unknown): Promise<EncryptedBackup> {
+    if (!_key) throw new Error('Store non initialisé');
+    const salt = localStorage.getItem(KEY_SALT);
+    if (!salt) throw new Error('Sel absent');
+    return { format: BACKUP_FORMAT, salt, data: await encrypt(_key, payload) };
+  },
+
+  /**
+   * Déchiffre une sauvegarde auto.
+   * - Même sel que le stockage courant : utilise la clé en mémoire.
+   * - Sinon (sauvegarde d'une autre installation) : il faut le PIN de cette sauvegarde.
+   * @returns null si le PIN est faux ou manquant
+   */
+  async decryptBackup<T = unknown>(backup: EncryptedBackup, pin?: string): Promise<T | null> {
+    try {
+      if (_key && backup.salt === localStorage.getItem(KEY_SALT)) {
+        return await decrypt<T>(_key, backup.data);
+      }
+      if (!pin) return null;
+      const key = await deriveKey(pin, saltFromHex(backup.salt));
+      return await decrypt<T>(key, backup.data);
+    } catch {
+      return null;
+    }
   },
 
   /** Déconnecte — efface la clé en mémoire */
