@@ -141,6 +141,34 @@ export function revertToPlanned(data: AppData, id: TxId): AppData {
   return updated;
 }
 
+/** Transactions planifiées d'un compte dont le MOIS est déjà passé.
+ *  Elles ne comptent plus dans la prévision du mois courant : ce sont
+ *  des oublis (à valider, supprimer ou reporter). Triées par date. */
+export function getOverduePlanned(data: AppData, accountId: AccountId, currentMonth: MonthKey): Transaction[] {
+  return data.txs
+    .filter(t => t.accountId === accountId && t.planned && t.date.slice(0, 7) < currentMonth)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Reporte une transaction planifiée à une nouvelle date (reste planifiée).
+ *  - Si virement (transferId) : déplace les deux jambes.
+ *  - Si tx miroir (creditTxId) : déplace aussi la tx du compte lié. */
+export function postponePlanned(data: AppData, id: TxId, newDate: IsoDate): AppData {
+  const tx = data.txs.find(t => t.id === id);
+  if (!tx) return data;
+
+  let updated = updateTransaction(data, id, { date: newDate });
+
+  if (tx.transferId) {
+    const other = data.txs.find(t => t.transferId === tx.transferId && t.id !== id);
+    if (other) updated = updateTransaction(updated, other.id, { date: newDate });
+  }
+  if (tx.creditTxId) {
+    updated = updateTransaction(updated, tx.creditTxId, { date: newDate });
+  }
+  return updated;
+}
+
 // ── Virements ─────────────────────────────────────────────────
 
 export function addTransfer(data: AppData, params: TransferParams): AppData {
