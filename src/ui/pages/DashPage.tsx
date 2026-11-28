@@ -132,9 +132,14 @@ export function DashPage() {
                   <Fragment key={m}>
                     {i > 0 && (i === overdueMonths.length - 1 ? ' et ' : ', ')}
                     <span
-                      class={`overdue-month${m === month ? ' current' : ''}`}
-                      title="Afficher ce mois"
-                      onClick={e => { e.stopPropagation(); currentViewMonth.value = m; }}
+                      class={`overdue-month${m === month && mode === 'previsionnel' ? ' current' : ''}`}
+                      title="Afficher ce mois en mode Prévision"
+                      onClick={e => {
+                        e.stopPropagation();
+                        currentViewMonth.value = m;
+                        // Les planifiées ne sont visibles qu'en mode Prévision
+                        currentViewMode.value  = 'previsionnel';
+                      }}
                     >{monthLabel(m).toLowerCase()}</span>
                   </Fragment>
                 ))}
