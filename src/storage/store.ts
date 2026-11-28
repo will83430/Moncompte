@@ -13,6 +13,9 @@ import { deriveKey, encrypt, decrypt, generateSalt, saltToHex, saltFromHex } fro
 
 const KEY_SALT = 'mc5_salt';
 const KEY_DATA = 'mc5_data';
+const KEY_PIN_LEN = 'mc5_pin_len';   // longueur du PIN (4 historique, 6 désormais)
+
+export const NEW_PIN_LENGTH = 6;
 
 // Format de la sauvegarde auto chiffrée (fichier Filesystem)
 export const BACKUP_FORMAT = 'mc5-enc' as const;
@@ -59,6 +62,7 @@ export const Store = {
 
       if (isNew) {
         localStorage.setItem(KEY_SALT, saltToHex(salt));
+        localStorage.setItem(KEY_PIN_LEN, String(pin.length));
         const data = initialData ?? emptyAppData();
         await this.save(data);
       } else {
@@ -141,6 +145,43 @@ export const Store = {
     } catch {
       return null;
     }
+  },
+
+  /** Longueur du PIN actuel (4 si l'info est absente : anciens PIN) */
+  pinLength(): number {
+    const n = Number(localStorage.getItem(KEY_PIN_LEN));
+    return n >= 4 && n <= 8 ? n : 4;
+  },
+
+  /**
+   * Change le PIN : vérifie l'ancien, puis rechiffre toutes les données
+   * avec un nouveau sel et une clé dérivée du nouveau PIN.
+   * @returns 'ok' | 'bad-old' | 'invalid-new'
+   */
+  async changePin(oldPin: string, newPin: string): Promise<'ok' | 'bad-old' | 'invalid-new'> {
+    if (!/^\d+$/.test(newPin) || newPin.length !== NEW_PIN_LENGTH) return 'invalid-new';
+    const saltHex = localStorage.getItem(KEY_SALT);
+    const stored  = localStorage.getItem(KEY_DATA);
+    if (!saltHex || !stored) return 'bad-old';
+
+    let data: AppData;
+    try {
+      const oldKey = await deriveKey(oldPin, saltFromHex(saltHex));
+      data = await decrypt<AppData>(oldKey, stored);
+    } catch {
+      return 'bad-old';
+    }
+
+    // Tout est préparé avant d'écrire : en cas d'erreur, rien n'est modifié
+    const newSalt = generateSalt();
+    const newKey  = await deriveKey(newPin, newSalt);
+    const encrypted = await encrypt(newKey, data);
+
+    localStorage.setItem(KEY_SALT, saltToHex(newSalt));
+    localStorage.setItem(KEY_DATA, encrypted);
+    localStorage.setItem(KEY_PIN_LEN, String(newPin.length));
+    _key = newKey;
+    return 'ok';
   },
 
   /** Déconnecte — efface la clé en mémoire */

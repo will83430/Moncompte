@@ -46,3 +46,36 @@ describe('sauvegarde auto chiffrée', () => {
     expect(isEncryptedBackup(payload)).toBe(false);
   });
 });
+
+describe('changement de PIN', () => {
+  beforeEach(async () => {
+    mem.clear(); Store.lock();
+    await Store.init('1234');
+    await Store.save(payload as any);
+  });
+
+  it('un ancien PIN à 4 chiffres reste reconnu (longueur 4)', () => {
+    expect(Store.pinLength()).toBe(4);
+  });
+
+  it('refuse un mauvais ancien PIN sans rien modifier', async () => {
+    const before = mem.get('mc5_data');
+    expect(await Store.changePin('0000', '123456')).toBe('bad-old');
+    expect(mem.get('mc5_data')).toBe(before);
+  });
+
+  it('refuse un nouveau PIN qui n\'a pas 6 chiffres', async () => {
+    expect(await Store.changePin('1234', '12345')).toBe('invalid-new');
+    expect(await Store.changePin('1234', '12a456')).toBe('invalid-new');
+  });
+
+  it('rechiffre : le nouveau PIN ouvre, l\'ancien non', async () => {
+    expect(await Store.changePin('1234', '654321')).toBe('ok');
+    expect(Store.pinLength()).toBe(6);
+    expect(await Store.load()).toEqual(payload);   // clé en mémoire mise à jour
+    Store.lock();
+    expect(await Store.init('1234')).toBe(false);
+    expect(await Store.init('654321')).toBe(true);
+    expect(await Store.load()).toEqual(payload);
+  });
+});
