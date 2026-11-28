@@ -38,7 +38,7 @@ L'app Preact (`src/main.tsx`) utilise **deux styles de composants coexistants** 
 
 2. **Modules TS legacy** (`src/ui/*.ts` — `analyse.ts`, `stats.ts`, `dashboard.ts`, etc.) — génèrent du HTML en string avec des fonctions globales `window.*` (ex: `showBilTip`, `setBarPeriod`). Ces modules sont **toujours actifs** dans l'app Preact ; ils sont appelés via `(window as any).xxx = ...` dans `main.tsx` ou directement depuis les pages TSX.
 
-`src/ui/rec.ts`, `src/ui/router.ts` et `src/main.ts` sont des vestiges de l'ancienne app vanilla — présents dans `src/` mais jamais importés par le build Preact actuel.
+Vestiges de l'ancienne app vanilla **encore reliés au build** : `app.ts` (`getState`/`setState`, `updateWidget`, ancien `boot()` inutilisé), `router.ts` (`Nav`, `Router.refresh`), `rec.ts`, `dashboard.ts`, `header.ts`, `pin.ts`. `txModal.ts`, `analyse.ts` et `stats.ts` en dépendent : ne pas les supprimer sans migrer ces usages. Vérifier l'arbre d'imports depuis `src/main.tsx` avant toute suppression.
 
 ### Stockage
 - `src/storage/store.ts` — AES-GCM 256 bits, clé dérivée du PIN (PBKDF2 100k iter), jamais persistée
