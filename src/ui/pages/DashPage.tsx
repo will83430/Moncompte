@@ -49,6 +49,11 @@ export function DashPage() {
     [data, accountId],
   );
   const [showOverdue, setShowOverdue] = useState(false);
+  // Mois concernés (YYYY-MM), du plus ancien au plus récent
+  const overdueMonths = useMemo(
+    () => [...new Set(overdue.map(t => t.date.slice(0, 7)))].sort(),
+    [overdue],
+  );
 
   // ── Transactions filtrées ────────────────────────────────────
 
@@ -119,7 +124,22 @@ export function DashPage() {
       {overdue.length > 0 && (
         <div class="overdue-banner">
           <button class="overdue-head" onClick={() => setShowOverdue(!showOverdue)}>
-            ⚠️ {overdue.length} planifiée{overdue.length > 1 ? 's' : ''} en retard
+            <span>
+              ⚠️ {overdue.length} planifiée{overdue.length > 1 ? 's' : ''} en retard
+              <span class="overdue-months">
+                {' en '}
+                {overdueMonths.map((m, i) => (
+                  <Fragment key={m}>
+                    {i > 0 && (i === overdueMonths.length - 1 ? ' et ' : ', ')}
+                    <span
+                      class={`overdue-month${m === month ? ' current' : ''}`}
+                      title="Afficher ce mois"
+                      onClick={e => { e.stopPropagation(); currentViewMonth.value = m; }}
+                    >{monthLabel(m).toLowerCase()}</span>
+                  </Fragment>
+                ))}
+              </span>
+            </span>
             <span class="overdue-toggle">{showOverdue ? '▲' : '▼'}</span>
           </button>
           {showOverdue && (

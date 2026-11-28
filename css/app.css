@@ -350,3 +350,6 @@ optgroup{background:#f9f9f9;color:var(--text2);font-style:normal;}
 .overdue-btn.ok{color:#16a34a;}
 .overdue-btn.move{color:#2563eb;}
 .overdue-btn.del{color:#dc2626;}
+.overdue-months{font-weight:500;}
+.overdue-month{text-decoration:underline;text-underline-offset:2px;cursor:pointer;}
+.overdue-month.current{text-decoration:none;font-weight:700;cursor:default;}
