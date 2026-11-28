@@ -365,3 +365,40 @@ export function getProjectedBalance(
   const anchor = getAnchor(data, accountId);
   return computeProjectedBalance(targetMonth, anchor, data.txs);
 }
+
+/**
+ * Impact net (revenus − dépenses) des transactions neutres PLANIFIÉES du mois.
+ * Sert à masquer les neutres dans le solde prévu : soldePrévu − ce montant.
+ */
+export function getPlannedNeutralNet(
+  data: AppData,
+  targetMonth: MonthKey,
+  accountId: AccountId
+): number {
+  return data.txs
+    .filter(t => t.accountId === accountId && t.date.startsWith(targetMonth) && t.planned && t.neutral)
+    .reduce((s, t) => {
+      if (t.kind === 'income'  || t.kind === 'transfer_in')  return s + t.amountCents;
+      if (t.kind === 'expense' || t.kind === 'transfer_out') return s - t.amountCents;
+      return s;
+    }, 0);
+}
+
+/**
+ * Solde prévu d'un compte courant, tel qu'affiché par l'en-tête en mode Prévision.
+ * Source unique partagée par l'AppHeader et le widget Android.
+ *  - withNeutrals    : bouton « Neutres » activé
+ *  - withoutNeutrals : bouton « Neutres » désactivé (défaut)
+ */
+export function getProjectedBalanceSplit(
+  data: AppData,
+  targetMonth: MonthKey,
+  accountId: AccountId
+): { withNeutrals: number; withoutNeutrals: number } | null {
+  const projected = getProjectedBalance(data, targetMonth, accountId);
+  if (projected === null) return null;
+  return {
+    withNeutrals:    projected,
+    withoutNeutrals: projected - getPlannedNeutralNet(data, targetMonth, accountId),
+  };
+}

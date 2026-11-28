@@ -1,7 +1,7 @@
 import { h } from 'preact';
 import { useSignal } from '../hooks/useSignal';
 import { appData, currentAccountId, currentViewMonth, currentViewMode, showNeutrals, navigate } from '../../store';
-import { getBankBalance, getProjectedBalance, getAnchor } from '../../core/service';
+import { getBankBalance, getProjectedBalance, getAnchor, getPlannedNeutralNet } from '../../core/service';
 import { computeCreditBalance } from '../../core/balance';
 import { fmt, fmtAbs, fmtCompact } from '../format';
 import type { AccountId, MonthKey } from '../../core/types';
@@ -86,12 +86,8 @@ export function AppHeader() {
   const neutralTxs = (mode === 'previsionnel' && account?.type === 'checking')
     ? data.txs.filter(t => t.accountId === accountId && t.date.startsWith(month) && t.planned && t.neutral)
     : [];
-  const neutralImpact = !showN
-    ? neutralTxs.reduce((s, t) => {
-        if (t.kind === 'expense' || t.kind === 'transfer_out') return s + t.amountCents;
-        if (t.kind === 'income'  || t.kind === 'transfer_in')  return s - t.amountCents;
-        return s;
-      }, 0)
+  const neutralImpact = (!showN && neutralTxs.length > 0)
+    ? -getPlannedNeutralNet(data, month, accountId)
     : 0;
   const displayBal = mainBal + neutralImpact;
 
