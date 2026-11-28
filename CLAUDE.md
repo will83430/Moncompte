@@ -8,6 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run build          # Compile src/ → www/ (Vite)
 npm run serve          # Sert www/ sur localhost:3000 (test PC)
 npm run deploy         # build + cap sync + APK + adb install (mobile connecté USB)
+npm run deploy:release # idem en RELEASE (R8, non debuggable, ~13 Mo) — à utiliser pour le téléphone
 npx vitest run         # Lance tous les tests
 npx vitest run tests/core/service.test.ts  # Un seul fichier de test
 ```
@@ -60,6 +61,7 @@ Vestiges de l'ancienne app vanilla **encore reliés au build** : `app.ts` (`getS
 - `vite.config.ts` : `root: 'src'`, `outDir: '../www'`, `emptyOutDir: true` — `www/` est vidé à chaque build (noms hachés, ex: `index-Cj6C3W36.js`).
 - **Ne jamais mettre de données dans `www/`** : tout `www/` est copié dans l'APK. Les données du PC (sync WiFi `sync-server.mjs`, snapshots, imports) vivent dans `data/` (gitignoré).
 - `android/app/build.gradle` : `abiFilters 'arm64-v8a', 'armeabi-v7a'` — pas d'x86, donc pas d'émulateur x86.
+- Release : `minifyEnabled true` + `shrinkResources true`. Règles R8 dans `android/app/proguard-rules.pro` (scanner QR OutSystems). Signature : `/home/will/moncompte.keystore`, mots de passe dans `android/local.properties` (non versionné). Debug ET release sont signés avec cette clé → mise à jour sur place possible. **Ne jamais perdre ce keystore** : sans lui, impossible de mettre l'appli à jour sans la désinstaller.
 - `www/` = webDir Capacitor = ce qui tourne sur le mobile.
 - APK debug : `android/app/build/outputs/apk/debug/app-debug.apk`
 - Sauvegarde APK avant mise à jour : `adb shell pm path com.moncompte.app` puis `adb pull <path> old-backup.apk`
